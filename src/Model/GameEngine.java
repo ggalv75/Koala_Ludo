@@ -198,7 +198,10 @@ public final class GameEngine {
         };
     }
 
-    /** FR-15 to FR-21: perform a throw and determine available actions. */
+    /**
+     * FR-15 to FR-21: choose the regular or special throw and handle its result.
+     * {@link DiceThrow#perform(GameState)} defines the Template Method sequence.
+     */
     public void rollDice() {
         if (state.phase() != GameState.Phase.WAITING_FOR_ROLL) {
             rejectAction(isWaitingForQuestion() ? "יש להשלים את השאלה לפני ההטלה הבאה." : "בחר כלי לפני הטלה נוספת.");
@@ -396,8 +399,10 @@ public final class GameEngine {
 
             SurpriseType type = surpriseSelector.draw();
 
+            Player landingOwner = state.players().get(piece.ownerIndex());
+
             SurpriseEvent event = new SurpriseEvent(
-                    activePlayer.index(),
+                    landingOwner.index(),
                     piece.id(),
                     type);
 
@@ -425,7 +430,7 @@ public final class GameEngine {
                     .orElse(null);
 
             if (resolution.requiresOpponentSelection()) {
-                offerOpponentMoves(activePlayer);
+                offerOpponentMoves(landingOwner);
             }
 
             if (state.phase()
@@ -505,12 +510,12 @@ public final class GameEngine {
     }
 
     /** Offer movable opponent pawns; roll only after a valid selection. */
-    private void offerOpponentMoves(Player activePlayer) {
+    private void offerOpponentMoves(Player landingOwner) {
         List<Move> options = new ArrayList<>();
 
         for (Piece candidate : state.pieces()) {
             if (candidate.ownerIndex()
-                    == activePlayer.index()) {
+                    == landingOwner.index()) {
 
                 continue;
             }
@@ -540,7 +545,7 @@ public final class GameEngine {
                 GameState.Phase.WAITING_FOR_SURPRISE_CHOICE);
 
         state.setFeedbackMessage(
-                "בחר כלי יריב מסומן להזזה לאחור.");
+                landingOwner.name() + ": בחר כלי יריב מסומן להזזה לאחור.");
     }
 
     /** Publish movement events before the following surprise notification. */
@@ -845,3 +850,4 @@ public final class GameEngine {
         }
     }
 }
+
