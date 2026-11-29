@@ -29,7 +29,7 @@ public final class QuestionDialog extends JDialog {
     private int selectedIndex = -1;
 
     /** Build a question dialog that adapts to question length without scroll bars. */
-    private QuestionDialog(Window owner, Question question) {
+    private QuestionDialog(Window owner, Question question, String playerName) {
         super(owner, "שאלת ידע · Ludo Koala", Dialog.ModalityType.APPLICATION_MODAL);
         Objects.requireNonNull(question, "question");
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -39,7 +39,7 @@ public final class QuestionDialog extends JDialog {
 
         // Prefer comfortable text, but tighten all four answer cards for long questions.
         for (int font = 19; font >= 11; font--) {
-            JPanel content = buildContent(question, width, font, Math.max(11, font - 3));
+            JPanel content = buildContent(question, playerName, width, font, Math.max(11, font - 3));
             setContentPane(content);
             pack();
             if (getHeight() <= maxHeight || font == 11) break;
@@ -52,18 +52,23 @@ public final class QuestionDialog extends JDialog {
 
     /** Display a modal question on the Swing event thread and return the selected index. */
     public static int showQuestion(Component parent, Question question) {
+        return showQuestion(parent, question, null);
+    }
+
+    /** Display the question for the owner of the piece that landed on it. */
+    public static int showQuestion(Component parent, Question question, String playerName) {
         if (!SwingUtilities.isEventDispatchThread()) {
             throw new IllegalStateException("Question dialog must be shown on the Swing EDT");
         }
         Window owner = parent instanceof Window window ? window
                 : SwingUtilities.getWindowAncestor(parent);
-        QuestionDialog dialog = new QuestionDialog(owner, question);
+        QuestionDialog dialog = new QuestionDialog(owner, question, playerName);
         dialog.setVisible(true);
         return dialog.selectedIndex;
     }
 
     /** Assemble a top-to-bottom RTL dialog with room for every answer and no scroll pane. */
-    private JPanel buildContent(Question question, int width, int questionFont, int answerFont) {
+    private JPanel buildContent(Question question, String playerName, int width, int questionFont, int answerFont) {
         boolean compact = questionFont <= 16;
         int headerHeight = compact ? 76 : 92;
         int topPad = compact ? 7 : 15;
@@ -84,7 +89,8 @@ public final class QuestionDialog extends JDialog {
         JPanel headings = new JPanel();
         headings.setOpaque(false);
         headings.setLayout(new BoxLayout(headings, BoxLayout.Y_AXIS));
-        JLabel title = textLabel("שאלת הידע שלך", compact ? 21 : 25, Font.BOLD, Color.WHITE);
+        JLabel title = textLabel(playerName == null ? "שאלת הידע שלך" : "שאלת ידע עבור " + playerName,
+                compact ? 21 : 25, Font.BOLD, Color.WHITE);
         JLabel subtitle = textLabel("רמה " + levelName(question.level())
                 + "    •    נכון: +" + steps(question.level())
                 + " צעדים    •    שגוי: −" + steps(question.level()) + " צעדים",
@@ -218,15 +224,20 @@ public final class QuestionDialog extends JDialog {
 
     /** Show a compact, non-blocking green or red result toast after Model validation. */
     public static void showAnswerFeedback(Component parent, QuestionService.AnswerResult result) {
+        showAnswerFeedback(parent, result, steps(result.level()));
+    }
+
+    /** Show the actual question movement, including blocked or shortened moves. */
+    public static void showAnswerFeedback(Component parent, QuestionService.AnswerResult result, int movedSteps) {
         if (!SwingUtilities.isEventDispatchThread()) {
-            SwingUtilities.invokeLater(() -> showAnswerFeedback(parent, result));
+            SwingUtilities.invokeLater(() -> showAnswerFeedback(parent, result, movedSteps));
             return;
         }
         Objects.requireNonNull(result, "result");
         Window owner = parent instanceof Window window ? window
                 : SwingUtilities.getWindowAncestor(parent);
         JWindow toast = owner == null ? new JWindow() : new JWindow(owner);
-        FeedbackPanel panel = new FeedbackPanel(result.correct(), steps(result.level()));
+        FeedbackPanel panel = new FeedbackPanel(result.correct(), movedSteps);
         toast.setBackground(new Color(0, 0, 0, 0));
         toast.setContentPane(panel);
         toast.setSize(430, 132);
@@ -453,8 +464,9 @@ public final class QuestionDialog extends JDialog {
             words.setOpaque(false);
             words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
             JLabel title = textLabel(correct ? "תשובה נכונה!" : "תשובה שגויה", 24, Font.BOLD, INK);
-            JLabel explanation = textLabel(correct ? "מתקדמים " + steps + " צעדים"
-                    : "חוזרים " + steps + " צעדים", 17, Font.BOLD, correct ? GREEN : RED);
+            String movement = steps == 0 ? "הכלי לא זז" : (correct ? "מתקדמים " : "חוזרים ")
+                    + (steps == 1 ? "צעד אחד" : steps + " צעדים");
+            JLabel explanation = textLabel(movement, 17, Font.BOLD, correct ? GREEN : RED);
             title.setAlignmentX(Component.RIGHT_ALIGNMENT);
             explanation.setAlignmentX(Component.RIGHT_ALIGNMENT);
             words.add(Box.createVerticalStrut(5));
