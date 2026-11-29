@@ -163,7 +163,8 @@ class BoardFactoryTest {
             assertEquals(8, board.count(CellType.ARROW));
             assertEquals(8, board.count(CellType.SAFE));
             assertEquals(20, board.count(CellType.HOME));
-            assertEquals(90, board.count(CellType.REGULAR));
+            assertEquals(88, board.count(CellType.REGULAR));
+            assertEquals(2, board.count(CellType.SURPRISE));
             assertEquals(2, board.count(CellType.QUESTION_EASY));
             assertEquals(2, board.count(CellType.QUESTION_MEDIUM));
             assertEquals(2, board.count(CellType.QUESTION_HARD));
@@ -215,7 +216,7 @@ class BoardFactoryTest {
                 boolean isQuestion = actualType == CellType.QUESTION_EASY
                         || actualType == CellType.QUESTION_MEDIUM
                         || actualType == CellType.QUESTION_HARD;
-                if (isQuestion) {
+                if (isQuestion || actualType == CellType.SURPRISE) {
                     assertEquals(Cell.REGULAR, entry.getValue(), "Questions can only replace regular squares");
                 } else if (!safe.contains(entry.getKey())) {
                     assertEquals(entry.getValue(), board.cellAt(entry.getKey()));
@@ -234,3 +235,4 @@ class BoardFactoryTest {
         assertTrue(layouts.size() > 1, "SAFE positions did not change between games");
     }
 }
+

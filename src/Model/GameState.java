@@ -9,6 +9,7 @@ import java.util.*;
 public final class GameState {
     public enum Phase {
         WAITING_FOR_ROLL, WAITING_FOR_MOVE,
+        RESOLVING_EFFECTS, WAITING_FOR_SURPRISE_CHOICE,
         WAITING_FOR_QUESTION_ANSWER, WAITING_FOR_QUESTION_EFFECT, GAME_OVER
     }
 
@@ -133,8 +134,8 @@ public final class GameState {
             throw new IllegalStateException("Another question is already active");
         }
         Piece piece = piece(pieceId);
-        if (piece.ownerIndex() != currentPlayer().index() || piece.isInCastle() || isFinished(piece)) {
-            throw new IllegalArgumentException("Question must belong to a current, active piece");
+        if (players.get(piece.ownerIndex()).isFinished() || piece.isInCastle() || isFinished(piece)) {
+            throw new IllegalArgumentException("Question requires an active piece, including one moved by a surprise");
         }
         activeQuestion = Objects.requireNonNull(question, "question");
         questionPieceId = pieceId;

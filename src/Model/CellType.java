@@ -1,25 +1,23 @@
 package Model;
 
-/** Types of cells supported by the Easy and Medium Ludo boards. */
+/** Square types supported by the game (Ludo Project-V2, pp. 2-3). */
 public enum CellType {
     REGULAR,
-    /** Entry square for a pawn, marked with #. */
+    /** FR-08: a player's entry square, marked with #. */
     START,
-    /** Direction change into the player's home lane. */
+    /** FR-10: leads a piece of the same colour into its home path. */
     ARROW,
-    /** Protected star square. */
+    /** FR-11: marked with a star. */
     SAFE,
-    /** Part of the owner's home lane. */
+    /** FR-09: a square of a coloured home path. */
     HOME,
-    /** FR-33: green, easy question square. */
-    QUESTION_EASY,
-    /** FR-33: yellow, medium question square. */
-    QUESTION_MEDIUM,
-    /** FR-33: red, hard question square. */
-    QUESTION_HARD;
+    /** FR-38: landing draws a surprise; the square is protected from capture. */
+    SURPRISE,
+    /** FR-33: question cells are not protected squares. */
+    QUESTION_EASY, QUESTION_MEDIUM, QUESTION_HARD;
 
-    /** Only the explicitly protected cells prevent captures. */
+    /** FR-08, FR-09, FR-29: pieces on start, safe and home squares cannot be captured. */
     public boolean isProtected() {
-        return this == START || this == SAFE || this == HOME;
+        return this == START || this == SAFE || this == HOME || this == SURPRISE;
     }
 }
