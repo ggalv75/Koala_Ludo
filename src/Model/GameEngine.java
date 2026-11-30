@@ -456,12 +456,20 @@ public final class GameEngine {
         if (level.isEmpty()) return null;
         Question question = questionService.startQuestion(level.get());
         state.beginQuestion(question, piece.id());
-        state.log("שאלה ברמה " + question.level() + " עבור " + state.currentPlayer().name());
+        state.log("שאלה ברמה " + question.level() + " עבור " + state.players().get(piece.ownerIndex()).name());
         return question;
     }
 
     /** FR-36/FR-37: validate an answer, publish the result and immediately apply its movement. */
     public Optional<QuestionService.AnswerResult> submitQuestionAnswer(int selectedIndex) {
+        return submitQuestionAnswerWithMovement(selectedIndex).map(QuestionEffect::answer);
+    }
+
+    /** Result of one answer and its own movement, before any chained effects. */
+    public record QuestionEffect(QuestionService.AnswerResult answer, int signedSteps) { }
+
+    /** FR-36/FR-37: submit an answer and report the actual movement for the View. */
+    public Optional<QuestionEffect> submitQuestionAnswerWithMovement(int selectedIndex) {
         if (state.phase() != GameState.Phase.WAITING_FOR_QUESTION_ANSWER || questionService == null) {
             rejectAction("אין שאלה שממתינה לתשובה.");
             return Optional.empty();
@@ -478,12 +486,12 @@ public final class GameEngine {
         state.setFeedbackMessage(answer.correct() ? "תשובה נכונה!" : "תשובה שגויה.");
         state.log(answer.correct() ? "תשובה נכונה!" : "תשובה שגויה.");
         for (GameListener listener : List.copyOf(listeners)) listener.onQuestionAnswered(answer, pieceId);
-        applyQuestionEffect();
-        return Optional.of(answer);
+        int signedSteps = applyQuestionEffect();
+        return Optional.of(new QuestionEffect(answer, signedSteps));
     }
 
     /** FR-37: apply forward or backward movement with the usual blocking and capture rules. */
-    private void applyQuestionEffect() {
+    private int applyQuestionEffect() {
         QuestionService.AnswerResult answer = state.pendingQuestionResult().orElseThrow();
         Piece piece = state.piece(state.questionPieceId().orElseThrow());
         Player player = state.currentPlayer();
@@ -500,13 +508,14 @@ public final class GameEngine {
             state.log("השאלה הסתיימה ללא שינוי במיקום הכלי.");
             endTurnAfterMove(player, player.isFinished());
             flushNotifications();
-            return;
+            return 0;
         }
         Move effectMove = new Move(piece.id(), currentStep, reachableStep,
                 false, reachableStep != targetStep);
         state.log((reachableStep > currentStep ? "התקדמות " : "חזרה ")
                 + Math.abs(reachableStep - currentStep) + " צעדים בעקבות השאלה.");
         apply(effectMove);
+        return reachableStep - currentStep;
     }
 
     /** Offer movable opponent pawns; roll only after a valid selection. */

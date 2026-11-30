@@ -115,10 +115,12 @@ public final class GameController {
 						|| state.activeQuestion().get().id() != question.id()
 						|| state.questionPieceId().orElse(-1) != pieceId)
 					return;
-				int selectedIndex = QuestionDialog.showQuestion(window.component(), question);
+				String playerName = state.players().get(state.piece(pieceId).ownerIndex()).name();
+				int selectedIndex = QuestionDialog.showQuestion(window.component(), question, playerName);
 
-				runSafely(() -> expectedEngine.submitQuestionAnswer(selectedIndex)
-						.ifPresent(result -> QuestionDialog.showAnswerFeedback(window.component(), result)));
+				runSafely(() -> expectedEngine.submitQuestionAnswerWithMovement(selectedIndex)
+						.ifPresent(result -> QuestionDialog.showAnswerFeedback(window.component(),
+								result.answer(), Math.abs(result.signedSteps()))));
 
 			}));
 		});

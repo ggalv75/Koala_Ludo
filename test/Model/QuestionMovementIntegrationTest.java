@@ -141,7 +141,12 @@ class QuestionMovementIntegrationTest {
                 square -> square.equals(landing) ? Optional.of(QuestionLevel.HARD) : Optional.empty());
         engine.rollDice();
         assertTrue(engine.movePiece(0));
-        answer(engine, repository, true);
+        int questionId = state.activeQuestion().orElseThrow().id();
+        int correctIndex = java.util.stream.IntStream.range(0, 4)
+                .filter(choice -> repository.isCorrect(questionId, choice)).findFirst().orElseThrow();
+        GameEngine.QuestionEffect effect = engine.submitQuestionAnswerWithMovement(correctIndex).orElseThrow();
+        assertTrue(effect.answer().correct());
+        assertEquals(0, effect.signedSteps(), "Feedback must report actual movement");
         assertEquals(7, moving.step(), "Must not cross opponent's Double Block");
     }
     /** Question movement must capture an opponent when landing on an unprotected square. */

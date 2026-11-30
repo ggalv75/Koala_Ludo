@@ -130,6 +130,7 @@ class QuestionSurpriseChainTest {
         assertTrue(e.selectSurpriseOpponentPiece(4));
         assertEquals(GameState.Phase.WAITING_FOR_QUESTION_ANSWER,e.state().phase());
         assertEquals(4,e.state().questionPieceId().orElseThrow());
+        assertTrue(e.state().recentLog().contains("שאלה ברמה EASY עבור Gal"));
         assertEquals(0,e.state().currentPlayerIndex());
         answer(e,true);
         assertEquals(step,e.state().piece(4).step());
