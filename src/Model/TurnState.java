@@ -55,9 +55,14 @@ final class TurnState {
     /** FR-22: the current player lost the turn, so any extra roll in this turn is cancelled. */
     boolean turnForfeited() { return turnForfeited; }
 
+    /** Whether the penalty consumes an earned six bonus instead of a future turn. */
+    boolean cancelsExtraRoll(boolean isCurrentPlayer, boolean sixEarnedExtraRoll) {
+        return isCurrentPlayer && (sixEarnedExtraRoll || extraRollOwed);
+    }
+
     /** FR-22: an earned six bonus satisfies the penalty; otherwise skip the next regular turn. */
     boolean loseNextTurn(int playerIndex, boolean isCurrentPlayer, boolean sixEarnedExtraRoll) {
-        boolean cancelsExtraRoll = isCurrentPlayer && (sixEarnedExtraRoll || extraRollOwed);
+        boolean cancelsExtraRoll = cancelsExtraRoll(isCurrentPlayer, sixEarnedExtraRoll);
         if (!cancelsExtraRoll) {
             playersLosingNextTurn.add(playerIndex);
             // The skipped turn also cancels any deferred throw belonging to that player.

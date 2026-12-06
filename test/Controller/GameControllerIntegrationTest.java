@@ -152,7 +152,7 @@ class GameControllerIntegrationTest {
         });
     }
 
-    /** Verify that the custom rules dialog displays 12 rules and returns to the menu. */
+    /** Verify that the custom rules dialog displays rules for both difficulties and returns to the menu. */
     @Test
     void rulesDialogKeepsMainMenuOpen() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -204,17 +204,20 @@ class GameControllerIntegrationTest {
         return matches.get(0);
     }
 
-    /** Open and close the custom Easy rules dialog while verifying its content. */
+    /** Open and close the custom rules dialog while verifying its content. */
     private void clickAndCloseRulesDialog() {
         AtomicReference<String> actualTitle = new AtomicReference<>();
         AtomicReference<Integer> actualRuleCount = new AtomicReference<>();
+        AtomicReference<String> rulesText = new AtomicReference<>("");
         AtomicReference<Boolean> closeButtonFound = new AtomicReference<>(false);
         Timer responder = new Timer(50, event -> {
             for (Window window : frame.getOwnedWindows()) {
                 if (window instanceof JDialog dialog && dialog.isShowing()) {
                     ((Timer) event.getSource()).stop();
                     actualTitle.set(dialog.getTitle());
-                    actualRuleCount.set(findComponents(dialog, JTextPane.class).size());
+                    List<JTextPane> rulePanes = findComponents(dialog, JTextPane.class);
+                    actualRuleCount.set(rulePanes.size());
+                    rulesText.set(String.join("\n", rulePanes.stream().map(JTextPane::getText).toList()));
                     List<AbstractButton> buttons = findComponents(dialog, AbstractButton.class)
                             .stream()
                             .filter(button -> "rules-done".equals(button.getName()))
@@ -237,8 +240,11 @@ class GameControllerIntegrationTest {
         }
         assertEquals("חוקי המשחק", actualTitle.get(),
                 "Incorrect rules dialog title");
-        assertEquals(Integer.valueOf(12), actualRuleCount.get(),
-                "Expected 12 Easy-level rules");
+        assertEquals(Integer.valueOf(22), actualRuleCount.get(),
+                "Expected 12 common rules and 10 Medium-level rules");
+        assertTrue(rulesText.get().contains("Boost"));
+        assertTrue(rulesText.get().contains("משבצת שאלה"));
+        assertTrue(rulesText.get().contains("התור הבא שלו מתקיים כרגיל"));
         assertTrue(closeButtonFound.get(),
                 "Rules dialog close button not found");
     }
