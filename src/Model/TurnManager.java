@@ -107,11 +107,19 @@ public final class TurnManager {
     }
 
     /**
-     * FR-22, FR-43: the player loses their next turn. If it is the current player, the turn
-     * ends after the move and an extra roll earned with a six is cancelled.
+     * FR-22, FR-43: per the 5 December clarification, an extra roll earned by six is
+     * cancelled instead of skipping the player's next regular turn. A penalty belonging
+     * to an opponent must never consume the active player's extra roll.
      */
     static void loseNextTurn(GameState state, Player player) {
-        state.turnState().loseNextTurn(player.index(), player == state.currentPlayer());
+        boolean isCurrentPlayer = player == state.currentPlayer();
+        DiceRoll roll = state.lastRoll();
+        boolean sixEarnedExtraRoll = isCurrentPlayer && roll != null && roll.isSix();
+        boolean cancelledExtraRoll = state.turnState().loseNextTurn(
+                player.index(), isCurrentPlayer, sixEarnedExtraRoll);
+        if (cancelledExtraRoll) {
+            state.log(player.name() + ": ההטלה הנוספת בוטלה");
+        }
     }
 
     /**

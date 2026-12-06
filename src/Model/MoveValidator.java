@@ -12,10 +12,11 @@ public final class MoveValidator {
         Board board = state.board();
         Player player = state.currentPlayer();
         List<Move> full = new ArrayList<>();
+        List<Move> releases = new ArrayList<>();
         List<Move> partial = new ArrayList<>();
         for (Piece piece : state.piecesOf(player)) {
             if (piece.isInCastle()) {
-                releaseMove(state, piece, roll).ifPresent(full::add);
+                releaseMove(state, piece, roll).ifPresent(releases::add);
                 continue;
             }
             if (state.isFinished(piece)) continue;
@@ -30,7 +31,12 @@ public final class MoveValidator {
                 partial.add(new Move(piece.id(), piece.step(), reachable, false, true));
             }
         }
-        return List.copyOf(full.isEmpty() ? partial : full);
+        // A castle release on six is an alternative to a partial board move
+        // when no on-board piece can complete its full move.
+        List<Move> choices = new ArrayList<>(full.isEmpty() ? partial : full);
+        choices.addAll(releases);
+        choices.sort(Comparator.comparingInt(Move::pieceId));
+        return List.copyOf(choices);
     }
 
     /** Release a pawn only on six and only when its entry is not blocked. */

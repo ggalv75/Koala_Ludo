@@ -71,7 +71,38 @@ class SurpriseEngineTest {
         engine.state().setLastRoll(new DiceRoll(6));
         engine.movePiece(0);
         assertEquals(1, engine.state().currentPlayerIndex());
+        assertFalse(engine.state().losesNextTurn(engine.state().players().get(0)));
+        TurnManager.passTurn(engine.state());
+        assertEquals(0, engine.state().currentPlayerIndex());
+    }
+
+    @Test
+    void realMediumSixLandingOnLostTurnSurpriseKeepsNextRegularTurn() {
+        GameEngine engine = prepared(Difficulty.MEDIUM, new ScriptedRandom(60), 6, 6);
+        GameState state = engine.state();
+        state.piece(0).moveTo(0);
+        state.setLastRoll(null);
+        state.setLegalMoves(List.of());
+        state.setPhase(GameState.Phase.WAITING_FOR_ROLL);
+        engine.rollDice();
+        assertEquals(new DiceRoll(6, MultiplierDie.BOOST, 2), state.lastRoll());
+        assertTrue(engine.movePiece(0));
+        assertEquals(6, state.piece(0).step());
+        assertEquals(1, state.currentPlayerIndex());
+        assertFalse(state.losesNextTurn(state.players().get(0)));
+        TurnManager.passTurn(state);
+        assertEquals(0, state.currentPlayerIndex());
+    }
+
+    @Test
+    void lostTurnWithoutSixStillSkipsTheNextTurn() {
+        GameEngine engine = prepared(60, 5, 6);
+        engine.movePiece(0);
+        assertEquals(1, engine.state().currentPlayerIndex());
         assertTrue(engine.state().losesNextTurn(engine.state().players().get(0)));
+        TurnManager.passTurn(engine.state());
+        assertEquals(1, engine.state().currentPlayerIndex());
+        assertFalse(engine.state().losesNextTurn(engine.state().players().get(0)));
     }
 
     @Test
@@ -169,7 +200,11 @@ class SurpriseEngineTest {
     }
 
     private static GameEngine prepared(Random surpriseRandom, int die, int... surpriseSteps) {
-        Board base = BoardFactory.create(Difficulty.EASY, new Random(1));
+        return prepared(Difficulty.EASY, surpriseRandom, die, surpriseSteps);
+    }
+
+    private static GameEngine prepared(Difficulty difficulty, Random surpriseRandom, int die, int... surpriseSteps) {
+        Board base = BoardFactory.create(difficulty, new Random(1));
         Map<Position, Cell> cells = new LinkedHashMap<>(base.cells());
         // Explicitly control capture test squares, independently of random safe placement.
         cells.put(base.positionOf(PlayerColor.RED, 3), new Cell(CellType.REGULAR, null));
@@ -185,6 +220,7 @@ class SurpriseEngineTest {
         Board board = new Board(base.difficulty(), cells, routes, castles, base.centerCorner());
         Dice dice = new Dice(new Random(2)) {
             @Override public DiceRoll roll() { return new DiceRoll(die); }
+            @Override public int rollMultiplier(MultiplierDie die) { return 2; }
         };
         GameEngine engine = new GameEngine(board,
                 List.of("דור", "גל"), List.of(PlayerColor.RED, PlayerColor.GREEN),

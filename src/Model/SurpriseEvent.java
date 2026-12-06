@@ -10,7 +10,18 @@ import java.util.Objects;
 public record SurpriseEvent(
         int playerIndex,
         int pieceId,
-        SurpriseType type) {
+        SurpriseType type,
+        boolean extraRollCancelled) {
+
+    /** Preserve the existing constructor for ordinary surprise notifications. */
+    public SurpriseEvent(int playerIndex, int pieceId, SurpriseType type) {
+        this(playerIndex, pieceId, type, false);
+    }
+
+    /** The actual player-facing penalty, captured before the turn state is advanced. */
+    public String displayName() {
+        return extraRollCancelled ? "ביטול ההטלה הנוספת (התור הבא כרגיל)" : type.displayName();
+    }
 
     /** Validate the event data before notifying observers. */
     public SurpriseEvent {
@@ -25,5 +36,8 @@ public record SurpriseEvent(
         }
 
         Objects.requireNonNull(type, "type");
+        if (extraRollCancelled && type != SurpriseType.LOSE_NEXT_TURN) {
+            throw new IllegalArgumentException("Only a lost-turn surprise cancels the extra roll");
+        }
     }
 }

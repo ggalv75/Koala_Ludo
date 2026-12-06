@@ -408,7 +408,7 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     private void showSurprise(SurpriseEvent event, GameState state) {
         String player = state.players().get(event.playerIndex()).name();
-        String text = "הפתעה ל" + player + ": " + event.type().displayName();
+        String text = "הפתעה ל" + player + ": " + event.displayName();
         if (event.type() == SurpriseType.MOVE_OPPONENT_BACKWARD
                 && state.phase() == GameState.Phase.WAITING_FOR_SURPRISE_CHOICE) {
             text += "\nבחר כלי יריב מסומן על הלוח.";

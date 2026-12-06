@@ -134,23 +134,93 @@ class SpecialRollAndLostTurnTest {
     // ---------- FR-22: losing the next turn ----------
 
     @Test
-    @DisplayName("FR-22: losing a turn cancels the extra roll of a six and skips the next turn")
-    void lostTurnCancelsExtraRollAndSkipsNextTurn() {
+    @DisplayName("FR-22: losing a turn cancels only the extra roll of a six")
+    void lostTurnCancelsExtraRollAndKeepsNextTurn() {
         GameEngine engine = TestSupport.newEngine(2, 6, 3, 2);
         GameState state = engine.state();
         Player gal = state.players().get(GAL);
-        engine.rollDice();                          // 6
-        TurnManager.loseNextTurn(state, gal);       // the move lands on a lose-turn surprise
-        assertTrue(state.losesNextTurn(gal));
-        engine.movePiece(GAL_FIRST_PIECE);
+        engine.rollDice();
+        TurnManager.loseNextTurn(state, gal);
+        assertFalse(state.losesNextTurn(gal));
+        assertTrue(engine.movePiece(GAL_FIRST_PIECE));
         assertEquals(DOR, state.currentPlayerIndex(), "No extra roll for the six");
 
         engine.rollDice();                          // Dor: 3, no move
-        assertEquals(DOR, state.currentPlayerIndex(), "Gal's turn is skipped");
-        assertFalse(state.losesNextTurn(gal), "The penalty is used up");
+        assertEquals(GAL, state.currentPlayerIndex(), "Gal plays the next regular turn");
+        engine.rollDice();                          // Gal: 2
+        assertTrue(engine.movePiece(GAL_FIRST_PIECE));
+    }
 
-        engine.rollDice();                          // Dor: 2, no move
-        assertEquals(GAL, state.currentPlayerIndex(), "Gal plays again");
+    @Test
+    @DisplayName("FR-22: a second consecutive six also consumes only the bonus roll")
+    void lostTurnAfterSecondSixKeepsNextTurn() {
+        GameEngine engine = TestSupport.newEngine(2, 6, 6, 3);
+        GameState state = engine.state();
+        Player gal = state.players().get(GAL);
+        engine.rollDice();
+        assertTrue(engine.movePiece(GAL_FIRST_PIECE));
+        engine.rollDice();
+        assertEquals(2, state.consecutiveSixes());
+        TurnManager.loseNextTurn(state, gal);
+        assertTrue(engine.movePiece(GAL_FIRST_PIECE));
+        assertFalse(state.losesNextTurn(gal));
+        assertEquals(DOR, state.currentPlayerIndex());
+        engine.rollDice();
+        assertEquals(GAL, state.currentPlayerIndex());
+    }
+
+    @Test
+    @DisplayName("FR-22: a six in a special UltraBoost roll also consumes only the bonus")
+    void lostTurnAfterUltraBoostSixKeepsNextTurn() {
+        GameEngine engine = TestSupport.newEngine(2, 6, 2, 3);
+        GameState state = engine.state();
+        Player gal = state.players().get(GAL);
+        TurnManager.grantSpecialRoll(state);
+        engine.rollDice();
+        assertEquals(new DiceRoll(6, MultiplierDie.ULTRA_BOOST, 2), state.lastRoll());
+        TurnManager.loseNextTurn(state, gal);
+        assertTrue(engine.movePiece(GAL_FIRST_PIECE));
+        assertFalse(state.losesNextTurn(gal));
+        assertEquals(DOR, state.currentPlayerIndex());
+        engine.rollDice();
+        assertEquals(GAL, state.currentPlayerIndex());
+    }
+
+    @Test
+    @DisplayName("FR-22: without a bonus roll, the next regular turn is still skipped")
+    void lostTurnWithoutSixSkipsNextRegularTurn() {
+        GameEngine engine = TestSupport.newEngine(2, 4, 3, 2);
+        GameState state = engine.state();
+        Player gal = state.players().get(GAL);
+        state.piece(GAL_FIRST_PIECE).moveTo(0);
+        engine.rollDice();
+        TurnManager.loseNextTurn(state, gal);
+        assertTrue(engine.movePiece(GAL_FIRST_PIECE));
+        assertTrue(state.losesNextTurn(gal));
+        engine.rollDice();
+        assertEquals(DOR, state.currentPlayerIndex());
+        assertFalse(state.losesNextTurn(gal));
+        engine.rollDice();
+        assertEquals(GAL, state.currentPlayerIndex());
+    }
+
+    @Test
+    @DisplayName("FR-22: an extra roll owed from a six before UltraBoost satisfies the penalty")
+    void lostTurnConsumesPreviouslyOwedSix() {
+        GameState state = TestSupport.newState(2);
+        Player gal = state.players().get(GAL);
+        TurnManager.grantSpecialRoll(state);
+        assertEquals(TurnManager.AfterMove.SPECIAL_ROLL,
+                TurnManager.afterMove(state, gal, new DiceRoll(6)));
+        assertTrue(state.turnState().takeSpecialRoll());
+        state.setLastRoll(new DiceRoll(3, MultiplierDie.ULTRA_BOOST, 2));
+        TurnManager.loseNextTurn(state, gal);
+        assertFalse(state.losesNextTurn(gal));
+        assertEquals(TurnManager.AfterMove.PASS_TURN,
+                TurnManager.afterMove(state, gal, state.lastRoll()));
+        TurnManager.passTurn(state);
+        TurnManager.passTurn(state);
+        assertEquals(GAL, state.currentPlayerIndex());
     }
 
     @Test

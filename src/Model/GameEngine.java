@@ -401,13 +401,21 @@ public final class GameEngine {
 
             Player landingOwner = state.players().get(piece.ownerIndex());
 
+            // Capture the penalty while the original roll and turn still exist.
+            // A chained surprise on an opponent's piece cannot consume the active player's bonus.
+            DiceRoll activeRoll = state.lastRoll();
+            boolean cancelsExtraRoll = type == SurpriseType.LOSE_NEXT_TURN
+                    && state.turnState().cancelsExtraRoll(
+                            landingOwner == state.currentPlayer(),
+                            activeRoll != null && activeRoll.isSix());
             SurpriseEvent event = new SurpriseEvent(
                     landingOwner.index(),
                     piece.id(),
-                    type);
+                    type,
+                    cancelsExtraRoll);
 
             state.log(
-                    "הפתעה: " + type.displayName());
+                    "הפתעה: " + event.displayName());
 
             pendingNotifications.add(() -> {
                 for (GameListener listener

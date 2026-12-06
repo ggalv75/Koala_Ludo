@@ -11,6 +11,7 @@ class LoseNextTurnOwnershipTest {
         GameState state = new GameEngine(Difficulty.EASY,
                 List.of("Dor", "Gal"), List.of(PlayerColor.RED, PlayerColor.GREEN)).state();
         state.piece(4).moveTo(10);
+        state.setLastRoll(new DiceRoll(6));
         new SurpriseStrategies().forType(SurpriseType.LOSE_NEXT_TURN).apply(state, 4);
         assertFalse(state.losesNextTurn(state.players().get(0)));
         assertTrue(state.losesNextTurn(state.players().get(1)));
@@ -19,12 +20,13 @@ class LoseNextTurnOwnershipTest {
                 TurnManager.afterMove(state, state.currentPlayer(), new DiceRoll(6)));
     }
 
-    @Test void ownPieceStillUsesExistingCurrentPlayerPenaltyRules() {
+    @Test void ownPieceCancelsOnlyTheExtraRollAfterSix() {
         GameState state = new GameEngine(Difficulty.EASY,
                 List.of("Dor", "Gal"), List.of(PlayerColor.RED, PlayerColor.GREEN)).state();
         state.piece(0).moveTo(10);
+        state.setLastRoll(new DiceRoll(6));
         new SurpriseStrategies().forType(SurpriseType.LOSE_NEXT_TURN).apply(state, 0);
-        assertTrue(state.losesNextTurn(state.players().get(0)));
+        assertFalse(state.losesNextTurn(state.players().get(0)));
         assertFalse(state.losesNextTurn(state.players().get(1)));
         assertEquals(TurnManager.AfterMove.PASS_TURN,
                 TurnManager.afterMove(state, state.currentPlayer(), new DiceRoll(6)));
