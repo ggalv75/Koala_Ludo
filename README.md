@@ -36,7 +36,18 @@
 | 9 – מנגנון השאלות | FR-33 עד FR-37 |
 | 10 – מנגנון ההפתעות | FR-38 עד FR-44 |
 
-לא כלול עדיין, לפי ה-SDP (איטרציה 3): הרמה הקשה, היסטוריית משחקים ב-CSV ואשף ניהול השאלות. הם מופיעים במסכים כלא פעילים ("בקרוב").
+## איטרציה 3 – היסטוריית משחקים וכניסת מנהל (גל)
+
+| דרישה | איפה בקוד |
+|---|---|
+| FR-50, FR-51 – שמירת כל משחק שהסתיים בקובץ CSV לפי סכמת הקורס | `GameHistoryRepository.save`, `GameHistoryEntry` |
+| FR-52 – מסך היסטוריה מהחדש לישן, לצפייה בלבד | `HistoryView`, כפתור "היסטוריית משחקים" במסך הפתיחה |
+| FR-53 – קובץ חסר, פגום או שאי אפשר לכתוב אליו | הודעה למשתמש, שורות פגומות מדולגות, המשחק ממשיך |
+| FR-54, NFR-03 – כניסת מנהל לפני ניהול השאלות | `AdminLoginDialog`, הממשק `AdminAuthenticator` |
+
+- הקובץ `game_history.csv` נוצר בתיקייה של `LudoKoala.jar` (או בתיקיית הפרויקט כשמריצים מ-Eclipse), עם שורת הכותרות `gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration`. הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
+- חלון הכניסה מסתיר את הסיסמה, מוחק אותה מהזיכרון אחרי הבדיקה, לא מגלה אם שם המשתמש או הסיסמה שגויים, ונחסם אחרי 3 ניסיונות. הבדיקה עצמה נעשית במחלקה שמממשת `AdminAuthenticator` (שמירת הפרטים המוצפנים, NFR-04).
+- בדיקות: `GameHistoryRepositoryTest` (14 בדיקות יחידה), `HistoryViewTest`, `AdminLoginDialogTest`, `GameControllerHistoryTest`, `StepCalculationWhiteBoxTest` (WB-05).
 
 ## ארכיטקטורה
 
