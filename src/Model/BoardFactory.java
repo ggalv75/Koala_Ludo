@@ -11,7 +11,6 @@ import java.util.Random;
  * Abstract creator in the Factory Method design pattern.
  * Coordinates board creation using difficulty-specific layouts
  * and randomly places safe, question and surprise squares.
- * Supports board construction requirements
  */
 public abstract class BoardFactory {
     protected BoardFactory() {}
