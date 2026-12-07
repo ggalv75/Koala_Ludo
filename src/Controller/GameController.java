@@ -5,6 +5,7 @@ import View.*;
 import View.GameSounds.SoundEffect;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,6 +18,8 @@ import javax.swing.SwingUtilities;
 public final class GameController {
 	private final MainWindow window = new MainWindow();
 	private final GameSounds sounds;
+	private final GameHistoryRepository history;
+	private final AdminAuthenticator authenticator;
 	private GameEngine engine;
 	private GameBoardView boardView;
 	private GameSetupView setupView;
@@ -26,9 +29,32 @@ public final class GameController {
 		this(GameSounds.silent());
 	}
 
-	/** Controller that passes the given sound system to the screens. */
+	/**
+	 * Controller with the given sounds, used by tests: the history goes to a temporary file
+	 * and no administrator can log in.
+	 */
 	public GameController(GameSounds sounds) {
+		this(sounds, new GameHistoryRepository(temporaryHistoryFile()), AdminAuthenticator.denyAll());
+	}
+
+	/**
+	 * Controller of the running application.
+	 *
+	 * @param history       where finished games are saved and read (FR-50 to FR-53)
+	 * @param authenticator checks the administrator login before question management (FR-54)
+	 */
+	public GameController(GameSounds sounds, GameHistoryRepository history, AdminAuthenticator authenticator) {
 		this.sounds = Objects.requireNonNull(sounds);
+		this.history = Objects.requireNonNull(history);
+		this.authenticator = Objects.requireNonNull(authenticator);
+	}
+
+	/** A history file in the temp folder that is deleted when the JVM exits. */
+	private static Path temporaryHistoryFile() {
+		Path file = Path.of(System.getProperty("java.io.tmpdir"),
+				"koala-ludo-history-" + System.nanoTime() + ".csv");
+		file.toFile().deleteOnExit();
+		return file;
 	}
 
 	/** Show the application main menu. */
@@ -39,7 +65,45 @@ public final class GameController {
 	/** Reset the current session and display the main menu. */
 	private void showMainMenu() {
 		leaveCurrentGame();
-		window.showScreen(new MainMenuView(this::showSetup, this::showRules, this::exitApplication, sounds));
+		window.showScreen(new MainMenuView(this::showSetup, this::showRules, this::showHistory,
+				this::openQuestionManagement, this::exitApplication, sounds));
+	}
+
+	/** FR-52, FR-53: load the saved games and show them; a read error is reported, not thrown. */
+	private void showHistory() {
+		List<GameHistoryEntry> entries = List.of();
+		String notice;
+		try {
+			GameHistoryRepository.LoadResult loaded = history.loadAll();
+			entries = loaded.entries();
+			notice = loaded.isEmpty() ? "אין עדיין משחקים להצגה." : null;
+			if (loaded.skippedRows() > 0) {
+				String skipped = loaded.skippedRows() + " שורות פגומות בקובץ ההיסטוריה לא הוצגו.";
+				notice = notice == null ? skipped : notice + " " + skipped;
+			}
+		} catch (IOException | RuntimeException error) {
+			notice = "לא ניתן לקרוא את קובץ ההיסטוריה.";
+			Dialogs.error(window.component(), notice + "\n" + error.getMessage());
+		}
+		window.showScreen(new HistoryView(entries, notice, this::showMainMenu));
+	}
+
+	/**
+	 * FR-54, NFR-03: the question management wizard opens only after an administrator logs in.
+	 */
+	private void openQuestionManagement() {
+		AdminLoginDialog.Outcome outcome = AdminLoginDialog.show(window.component(), authenticator);
+		if (outcome == AdminLoginDialog.Outcome.LOCKED) {
+			Dialogs.error(window.component(), "בוצעו " + AdminLoginDialog.MAX_ATTEMPTS
+					+ " ניסיונות כניסה שגויים. הגישה לניהול השאלות נחסמה.");
+		} else if (outcome == AdminLoginDialog.Outcome.AUTHENTICATED) {
+			showQuestionManagement();
+		}
+	}
+
+	/** Entry point of the question management wizard, reached only after a successful login. */
+	private void showQuestionManagement() {
+		Dialogs.info(window.component(), "ניהול שאלות", "הכניסה אושרה. אשף ניהול השאלות ייפתח כאן.");
 	}
 
 	/** Show player and difficulty configuration. */
@@ -90,9 +154,10 @@ public final class GameController {
 				scheduleQuestion(question, pieceId);
 			}
 
-			/** Show the final result when the game ends. */
+			/** Save the finished game, then show the final result. */
 			@Override
 			public void onGameOver(GameResult result) {
+				saveToHistory(result);
 				showResults(result);
 			}
 		});
@@ -140,6 +205,19 @@ public final class GameController {
 	private void confirmLeaveGame() {
 		if (Dialogs.confirm(window.component(), "יציאה מהמשחק", "המשחק הנוכחי לא יישמר. לחזור למסך הפתיחה?")) {
 			showMainMenu();
+		}
+	}
+
+	/**
+	 * FR-50: append the finished game to the history file once. FR-53: if saving fails the
+	 * player gets a message and the results screen still opens.
+	 */
+	private void saveToHistory(GameResult result) {
+		try {
+			history.save(result);
+		} catch (IOException | RuntimeException error) {
+			SwingUtilities.invokeLater(() -> Dialogs.error(window.component(),
+					"לא ניתן לשמור את המשחק בהיסטוריה: " + error.getMessage()));
 		}
 	}
 

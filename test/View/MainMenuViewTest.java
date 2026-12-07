@@ -38,6 +38,25 @@ class MainMenuViewTest {
         assertUnavailableButton("menu-questions");
     }
 
+    @Test
+    void historyAndQuestionButtonsRunTheirActionsWhenGiven() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            int[] calls = new int[2];
+            MainMenuView menu = new MainMenuView(() -> { }, () -> { },
+                    () -> calls[0]++, () -> calls[1]++, () -> { }, null);
+
+            JButton history = findButton(menu, "menu-history");
+            JButton questions = findButton(menu, "menu-questions");
+            assertTrue(history.isEnabled());
+            assertTrue(questions.isEnabled());
+
+            history.doClick(0);
+            assertArrayEquals(new int[] {1, 0}, calls);
+            questions.doClick(0);
+            assertArrayEquals(new int[] {1, 1}, calls);
+        });
+    }
+
     private void assertNavigationAction(
             String buttonName, int expectedAction) throws Exception {
 

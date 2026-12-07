@@ -1,5 +1,7 @@
 package Controller;
 
+import Model.AdminAuthenticator;
+import Model.GameHistoryRepository;
 import View.Dialogs;
 import View.SoundManager;
 
@@ -20,7 +22,8 @@ public final class LudoApplication {
                 // The default look and feel is fine as well.
             }
             try {
-                new GameController(new SoundManager()).start();
+                new GameController(new SoundManager(), GameHistoryRepository.atDefaultLocation(),
+                        AdminAuthenticator.denyAll()).start();
             } catch (RuntimeException error) {
                 error.printStackTrace();
                 Dialogs.error(null, "לא ניתן להפעיל את המשחק: " + error.getMessage());

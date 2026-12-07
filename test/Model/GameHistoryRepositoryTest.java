@@ -1,0 +1,196 @@
+package Model;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Unit tests of {@link GameHistoryRepository} (Exercise 6, section 2c; SRS FR-50 to FR-53).
+ * Every test works on its own temporary file, so no test depends on another or on the real history.
+ * Test IDs UT-G-01 to UT-G-14 match the table in iteration3_tests_Koala.
+ */
+class GameHistoryRepositoryTest {
+
+    private static final String HEADER_LINE =
+            "gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration";
+
+    @TempDir
+    Path folder;
+
+    private Path file;
+    private GameHistoryRepository repository;
+
+    @BeforeEach
+    void setUp() {
+        file = folder.resolve("history.csv");
+        repository = new GameHistoryRepository(file);
+    }
+
+    /** A finished game with the given names in ranking order. */
+    private static GameResult result(Difficulty difficulty, long seconds, LocalDateTime endedAt, String... names) {
+        PlayerColor[] colors = PlayerColor.values();
+        List<GameResult.Standing> standings = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            standings.add(new GameResult.Standing(i + 1, names[i], colors[i], i < names.length - 1));
+        }
+        return new GameResult(difficulty, standings, seconds, endedAt);
+    }
+
+    private static GameResult twoPlayers() {
+        return result(Difficulty.EASY, 754, LocalDateTime.of(2026, 12, 7, 21, 5, 9), "Gal", "Dor");
+    }
+
+    /** Data lines of the file without the header and the byte order mark. */
+    private List<String> dataLines() throws IOException {
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        return lines.subList(1, lines.size());
+    }
+
+    @Test
+    void ut01_saveCreatesFileWithSchemaHeader() throws IOException {
+        repository.save(twoPlayers());
+
+        assertTrue(Files.exists(file));
+        String firstLine = Files.readAllLines(file, StandardCharsets.UTF_8).get(0).replace("﻿", "");
+        assertEquals(HEADER_LINE, firstLine);
+    }
+
+    @Test
+    void ut02_firstGameGetsIdOne() throws IOException {
+        GameHistoryEntry saved = repository.save(twoPlayers());
+
+        assertEquals(1, saved.gameId());
+    }
+
+    @Test
+    void ut03_idIsHighestIdInFilePlusOne() throws IOException {
+        Files.writeString(file, HEADER_LINE + "\n"
+                + "7,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n"
+                + "3,medium,02/12/2026;10:00:00,C,D,,,00:12:00\n", StandardCharsets.UTF_8);
+
+        assertEquals(8, repository.save(twoPlayers()).gameId());
+    }
+
+    @Test
+    void ut04_rowFollowsSchemaOrderAndFormats() throws IOException {
+        repository.save(twoPlayers());
+
+        assertEquals(List.of("1,easy,07/12/2026;21:05:09,Gal,Dor,,,00:12:34"), dataLines());
+    }
+
+    @Test
+    void ut05_fourPlayersFillAllPlaceFieldsInRankingOrder() throws IOException {
+        repository.save(result(Difficulty.MEDIUM, 3_725, LocalDateTime.of(2026, 12, 20, 9, 0, 0),
+                "Diana", "Omer", "Gal", "Dor"));
+
+        assertEquals(List.of("1,medium,20/12/2026;09:00:00,Diana,Omer,Gal,Dor,01:02:05"), dataLines());
+    }
+
+    @Test
+    void ut06_saveAppendsWithoutChangingEarlierRows() throws IOException {
+        repository.save(twoPlayers());
+        String before = dataLines().get(0);
+
+        repository.save(result(Difficulty.MEDIUM, 60, LocalDateTime.of(2026, 12, 8, 8, 0, 0), "X", "Y", "Z"));
+
+        List<String> lines = dataLines();
+        assertEquals(2, lines.size());
+        assertEquals(before, lines.get(0));
+        assertTrue(lines.get(1).startsWith("2,medium,"));
+    }
+
+    @Test
+    void ut07_nameWithCommaAndQuoteIsQuotedAndReadBack() throws IOException {
+        repository.save(result(Difficulty.EASY, 5, LocalDateTime.of(2026, 12, 7, 12, 0, 0),
+                "Gal, \"the king\"", "Dor"));
+
+        assertEquals("1,easy,07/12/2026;12:00:00,\"Gal, \"\"the king\"\"\",Dor,,,00:00:05", dataLines().get(0));
+        assertEquals("Gal, \"the king\"", repository.loadAll().entries().get(0).nameAt(1));
+    }
+
+    @Test
+    void ut08_loadAllReturnsNewestFirst() throws IOException {
+        repository.save(twoPlayers());
+        repository.save(twoPlayers());
+        repository.save(twoPlayers());
+
+        List<Integer> ids = repository.loadAll().entries().stream().map(GameHistoryEntry::gameId).toList();
+        assertEquals(List.of(3, 2, 1), ids);
+    }
+
+    @Test
+    void ut09_missingFileGivesEmptyHistoryWithoutError() throws IOException {
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertTrue(loaded.isEmpty());
+        assertEquals(0, loaded.skippedRows());
+        assertFalse(Files.exists(file), "reading must not create the file");
+    }
+
+    @Test
+    void ut10_damagedRowsAreSkippedAndValidRowsStillShown() throws IOException {
+        Files.writeString(file, HEADER_LINE + "\n"
+                + "1,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n"
+                + "2,expert,01/12/2026;10:00:00,A,B,,,00:10:00\n"      // unknown difficulty
+                + "3,easy,2026-12-01 10:00,A,B,,,00:10:00\n"           // wrong timestamp format
+                + "4,easy,01/12/2026;10:00:00,A,B,,,10 minutes\n"      // wrong duration format
+                + "5,easy,01/12/2026;10:00:00,A,B\n"                   // missing fields
+                + "6,medium,02/12/2026;11:00:00,C,D,E,,00:20:00\n", StandardCharsets.UTF_8);
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertEquals(List.of(6, 1), loaded.entries().stream().map(GameHistoryEntry::gameId).toList());
+        assertEquals(4, loaded.skippedRows());
+    }
+
+    @Test
+    void ut11_newIdSkipsIdOfDamagedRow() throws IOException {
+        Files.writeString(file, HEADER_LINE + "\n"
+                + "1,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n"
+                + "9,easy,BROKEN,A,B,,,00:10:00\n", StandardCharsets.UTF_8);
+
+        assertEquals(10, repository.save(twoPlayers()).gameId());
+    }
+
+    @Test
+    void ut12_emptyFileGetsHeaderOnFirstSave() throws IOException {
+        Files.createFile(file);
+
+        repository.save(twoPlayers());
+
+        List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        assertEquals(HEADER_LINE, lines.get(0).replace("﻿", ""));
+        assertEquals(2, lines.size());
+    }
+
+    @Test
+    void ut13_fileWithoutFinalLineBreakDoesNotJoinRows() throws IOException {
+        Files.writeString(file, HEADER_LINE + "\n1,easy,01/12/2026;10:00:00,A,B,,,00:10:00",
+                StandardCharsets.UTF_8);
+
+        repository.save(twoPlayers());
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+        assertEquals(2, loaded.entries().size());
+        assertEquals(0, loaded.skippedRows());
+    }
+
+    @Test
+    void ut14_unwritableLocationThrowsIOException() throws IOException {
+        Path blocker = folder.resolve("not-a-folder");
+        Files.writeString(blocker, "x");
+        GameHistoryRepository broken = new GameHistoryRepository(blocker.resolve("history.csv"));
+
+        assertThrows(IOException.class, () -> broken.save(twoPlayers()));
+    }
+}
