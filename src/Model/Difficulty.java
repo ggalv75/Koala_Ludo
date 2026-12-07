@@ -1,12 +1,11 @@
 package Model;
-
 /**
- * Centralized difficulty-specific board settings (FR-07–FR-14)
- * and multiplier die selection (FR-15).
+ * Centralizes difficulty-specific board dimensions, square counts and multiplier die configuration.
  */
 public enum Difficulty {
     EASY("קל", 15, 52, 5, 4, 4, 0, MultiplierDie.NONE, 0),
-    MEDIUM("בינוני", 17, 116, 5, 8, 8, 2, MultiplierDie.BOOST, 2);
+    MEDIUM("בינוני", 17, 116, 5, 8, 8, 2, MultiplierDie.BOOST, 2),
+    HARD("קשה", 19, 188, 5, 12, 12, 3, MultiplierDie.ULTRA_BOOST, 3);
 
     private final String displayName;
     private final int boardSize;
@@ -36,8 +35,10 @@ public enum Difficulty {
     public int homePathSquares() { return homePathSquares; }
     public int arrowSquares() { return arrowSquares; }
     public int safeSquares() { return safeSquares; }
-    /** Number of randomly placed surprise squares (FR-13). */
+
+    /** Number of randomly placed surprise squares */
     public int surpriseSquares() { return surpriseSquares; }
+
     public int questionSquaresPerLevel() { return questionSquaresPerLevel; }
     public MultiplierDie multiplierDie() { return multiplierDie; }
 
