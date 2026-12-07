@@ -78,7 +78,8 @@ public final class GameController {
 			entries = loaded.entries();
 			notice = loaded.isEmpty() ? "אין עדיין משחקים להצגה." : null;
 			if (loaded.skippedRows() > 0) {
-				String skipped = loaded.skippedRows() + " שורות פגומות בקובץ ההיסטוריה לא הוצגו.";
+				String skipped = loaded.skippedRows() == 1 ? "שורה פגומה אחת בקובץ ההיסטוריה לא הוצגה."
+						: loaded.skippedRows() + " שורות פגומות בקובץ ההיסטוריה לא הוצגו.";
 				notice = notice == null ? skipped : notice + " " + skipped;
 			}
 		} catch (IOException | RuntimeException error) {
