@@ -24,6 +24,9 @@ public final class GameBoardView extends JPanel implements GameListener {
     private final DieFace die = new DieFace();
     /** Boost / UltraBoost die, shown only when the throw has one (FR-15, FR-21). */
     private final DieFace multiplierDie = new DieFace();
+    /** Name under the multiplier die (Boost / UltraBoost), so the two dice are not confused. */
+    private final JLabel multiplierCaption = Theme.label("", 12, true);
+    private JPanel multiplierColumn;
     private final JLabel rollInfo = Theme.label("", 14, false);
     /** FR-15, FR-16: multiplier die value and steps on the track; hidden when there is no multiplier. */
     private final JLabel multiplierInfo = Theme.label("", 13, false);
@@ -161,10 +164,14 @@ public final class GameBoardView extends JPanel implements GameListener {
         diceFaces.setOpaque(false);
         die.setMinimumSize(new Dimension(40, 40));
         multiplierDie.setMinimumSize(new Dimension(40, 40));
-        diceFaces.add(die);
+        diceFaces.add(captionedDie(die, Theme.label("קובייה", 12, true)));
         multiplierDie.setName("multiplier-die");
         multiplierDie.setVisible(false);
-        diceFaces.add(multiplierDie);
+        multiplierCaption.setName("multiplier-caption");
+        multiplierColumn = captionedDie(multiplierDie, multiplierCaption);
+        multiplierColumn.setVisible(false);
+        diceFaces.add(Box.createHorizontalStrut(6));
+        diceFaces.add(multiplierColumn);
         dieRow.add(diceFaces, BorderLayout.CENTER);
         dieRow.add(rollInfoColumn(), BorderLayout.EAST);
         dice.add(dieRow, BorderLayout.CENTER);
@@ -469,7 +476,10 @@ public final class GameBoardView extends JPanel implements GameListener {
         MultiplierDie shown = upcoming != MultiplierDie.NONE ? upcoming
                 : latest != null ? latest.multiplierDie() : MultiplierDie.NONE;
         multiplierDie.setVisible(shown != MultiplierDie.NONE);
+        multiplierColumn.setVisible(shown != MultiplierDie.NONE);
         if (shown == MultiplierDie.NONE) return;
+        multiplierCaption.setText(shown.displayName() + " (1-" + shown.faces() + ")");
+        multiplierCaption.setForeground(multiplierTint(shown).darker().darker());
         multiplierDie.setKind(shown.faces(), multiplierTint(shown));
         multiplierDie.setToolTipText("קוביית " + shown.displayName());
         boolean sameDieAsLatest = latest != null && latest.multiplierDie() == shown;
@@ -478,7 +488,18 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     /** Boost and UltraBoost get their own face colours so players can tell them apart. */
     private static Color multiplierTint(MultiplierDie die) {
-        return die == MultiplierDie.BOOST ? new Color(255, 211, 150) : new Color(214, 188, 255);
+        return die == MultiplierDie.BOOST ? new Color(255, 196, 120) : new Color(190, 150, 255);
+    }
+
+    /** A die with its name centered under it. */
+    private static JPanel captionedDie(DieFace face, JLabel caption) {
+        JPanel column = new JPanel(new BorderLayout(0, 2));
+        column.setOpaque(false);
+        caption.setHorizontalAlignment(SwingConstants.CENTER);
+        if (caption.getForeground().equals(Theme.INK)) caption.setForeground(Theme.KOALA_MUTED);
+        column.add(face, BorderLayout.CENTER);
+        column.add(caption, BorderLayout.SOUTH);
+        return column;
     }
 
     /** Formats recent game events with the newest message first. */
