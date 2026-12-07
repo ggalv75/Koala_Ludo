@@ -155,4 +155,56 @@ class HardBoardLayoutTest {
             assertTrue(position.col() >= 0 && position.col() < 19);
         }
     }
+    
+
+	@Test
+	void testOwnArrowTransitions() {
+	    Map<PlayerColor, List<Position>> arrows = Map.of(
+	            PlayerColor.RED, List.of(new Position(7, 0), new Position(8, 1), new Position(9, 2)),
+	            PlayerColor.GREEN, List.of(new Position(0, 11), new Position(1, 10), new Position(2, 9)),
+	            PlayerColor.YELLOW, List.of(new Position(11, 18), new Position(10, 17), new Position(9, 16)),
+	            PlayerColor.BLUE, List.of(new Position(18, 7), new Position(17, 8), new Position(16, 9)));
+	
+	    Map<PlayerColor, List<Position>> entries = Map.of(
+	            PlayerColor.RED, List.of(new Position(7, 1), new Position(8, 2), new Position(9, 3)),
+	            PlayerColor.GREEN, List.of(new Position(1, 11), new Position(2, 10), new Position(3, 9)),
+	            PlayerColor.YELLOW, List.of(new Position(11, 17), new Position(10, 16), new Position(9, 15)),
+	            PlayerColor.BLUE, List.of(new Position(17, 7), new Position(16, 8), new Position(15, 9)));
+	
+	    int[] arrowSteps = {65, 129, 181};
+	
+	    for (PlayerColor color : PlayerColor.values()) {
+	        List<Position> route = layout.routes().get(color);
+	
+	        for (int i = 0; i < arrowSteps.length; i++) {
+	            int step = arrowSteps[i];
+	            Position arrow = arrows.get(color).get(i);
+	
+	            assertEquals(arrow, route.get(step));
+	            assertEquals(new Cell(CellType.ARROW, color), layout.fixedCells().get(arrow));
+	            assertEquals(entries.get(color).get(i), route.get(step + 1));
+	        }
+	    }
+	}
+	
+	@Test
+	void testForeignArrowsDoNotChangeTrack() {
+	    for (PlayerColor color : PlayerColor.values()) {
+	        List<Position> route = layout.routes().get(color);
+	
+	        for (int step = 0; step < route.size() - 1; step++) {
+	            Position current = route.get(step);
+	            Cell cell = layout.fixedCells().get(current);
+	
+	            if (cell.type() == CellType.ARROW && cell.color() != color) {
+	                Position next = route.get(step + 1);
+	
+	                int currentInset = Math.min(Math.min(current.row(), current.col()), Math.min(18 - current.row(), 18 - current.col()));
+	                int nextInset = Math.min(Math.min(next.row(), next.col()), Math.min(18 - next.row(), 18 - next.col()));
+	
+	                assertEquals(currentInset, nextInset, "Unexpected track transition for " + color);
+	            }
+	        }
+	    }
+	}
 }

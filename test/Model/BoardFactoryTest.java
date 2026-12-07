@@ -234,5 +234,84 @@ class BoardFactoryTest {
         }
         assertTrue(layouts.size() > 1, "SAFE positions did not change between games");
     }
-}
 
+	/** FR-07–FR-14: verify Hard board dimensions and required cell counts. */
+	@Test
+	void hardBoardIsCreatedCorrectly() {
+	    for (int seed = 0; seed < 100; seed++) {
+	        Board board = BoardFactory.create(Difficulty.HARD, new Random(seed));
+	
+	        assertEquals(Difficulty.HARD, board.difficulty());
+	        assertEquals(19, board.size());
+	        assertEquals(208, board.cells().size());
+	
+	        assertEquals(4, board.count(CellType.START));
+	        assertEquals(12, board.count(CellType.ARROW));
+	        assertEquals(12, board.count(CellType.SAFE));
+	        assertEquals(3, board.count(CellType.SURPRISE));
+	        assertEquals(3, board.count(CellType.QUESTION_EASY));
+	        assertEquals(3, board.count(CellType.QUESTION_MEDIUM));
+	        assertEquals(3, board.count(CellType.QUESTION_HARD));
+	        assertEquals(20, board.count(CellType.HOME));
+	        assertEquals(148, board.count(CellType.REGULAR));
+	
+	        assertEquals(182, board.homePathStart());
+	        assertEquals(187, board.finishStep());
+	    }
+	}
+
+	/** FR-14: random special squares must not overwrite fixed board cells. */
+	@Test
+	void hardSpecialSquaresOnlyReplaceUncoloredRegularCells() {
+	    Map<Position, Cell> fixedCells = new HardBoardLayout().fixedCells();
+	
+	    for (int seed = 0; seed < 100; seed++) {
+	        Board board = BoardFactory.create(Difficulty.HARD, new Random(seed));
+	
+	        assertEquals(fixedCells.keySet(), board.cells().keySet());
+	
+	        for (Map.Entry<Position, Cell> entry : fixedCells.entrySet()) {
+	            Cell original = entry.getValue();
+	            Cell actual = board.cellAt(entry.getKey());
+	
+	            boolean isRandomSpecial = switch (actual.type()) {
+	                case SAFE, SURPRISE, QUESTION_EASY, QUESTION_MEDIUM, QUESTION_HARD -> true;
+	                default -> false;
+	            };
+	
+	            if (isRandomSpecial) {
+	                assertEquals(Cell.REGULAR, original);
+	                assertNull(actual.color());
+	            } else {
+	                assertEquals(original, actual);
+	            }
+	        }
+	    }
+	}
+
+	/** FR-14: verify repeatable random generation and stable board geometry. */
+	@Test
+	void hardRandomSquaresAreRepeatableButNotFixed() {
+	    Board reference = BoardFactory.create(Difficulty.HARD, new Random(42));
+	    Board repeated = BoardFactory.create(Difficulty.HARD, new Random(42));
+	
+	    assertEquals(reference.cells(), repeated.cells());
+	
+	    Set<Map<Position, Cell>> layouts = new HashSet<>();
+	
+	    for (int seed = 0; seed < 30; seed++) {
+	        Board current = BoardFactory.create(Difficulty.HARD, new Random(seed));
+	
+	        layouts.add(current.cells());
+	
+	        for (PlayerColor color : PlayerColor.values()) {
+	            assertEquals(reference.route(color), current.route(color));
+	            assertEquals(reference.castleCorner(color), current.castleCorner(color));
+	        }
+	
+	        assertEquals(reference.centerCorner(), current.centerCorner());
+	    }
+	
+	    assertTrue(layouts.size() > 1, "All seeds generated the same board layout");
+	}
+}
