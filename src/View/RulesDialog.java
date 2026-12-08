@@ -21,34 +21,48 @@ public final class RulesDialog {
 	private static final Color CARD_SURFACE = new Color(251, 254, 252);
 	private static final Color FRAME = new Color(43, 52, 48);
 
-    // Common rules for both available difficulties.
+    // Common rules for all three difficulties.
     private static final String[][] RULES = {
         {"מטרת המשחק", "המשחק מיועד עבור 2-4 שחקנים. לכל שחקן ארבעה כלים בצבע ייחודי. המטרה היא להכניס את כל הכלים לבית הסיום."},
-        {"מהלך התור", "בכל תור מטילים קוביית צעדים ומזיזים כלי חוקי אחד. ברמה הבינונית מטילים גם קוביית מכפיל."},
-        {"יציאה מהטירה", "רק הטלת 6 מאפשרת להוציא כלי מהטירה. הטלת 6 מעניקה גם הטלה נוספת."},
-        {"שלוש שישיות ברצף", "אם מתקבל 6 שלוש פעמים ברצף, ההטלה השלישית מתבטלת והתור עובר לשחקן הבא."},
-        {"אין מהלך חוקי", "אם אין מהלך חוקי, התור עובר לשחקן הבא, אלא אם התקבל 6 שמעניק הטלה נוספת."},
+        {"מהלך התור", "בכל תור מטילים קוביית צעדים (1–6) ומזיזים כלי חוקי אחד. ברמה הבינונית והקשה מטילים גם קוביית מכפיל. לא ניתן לוותר על מהלך חוקי."},
+        {"יציאה מהטירה", "רק 6 בקוביית הצעדים מאפשר להוציא כלי מהטירה למשבצת ההתחלה. בהטלת 6 אפשר במקום זאת להזיז כלי על הלוח, ומקבלים הטלה נוספת ללא תלות במכפיל."},
+        {"שלוש שישיות ברצף", "אם מתקבל 6 בקוביית הצעדים בשלוש הטלות רגילות רצופות, ההטלה השלישית מתבטלת והתור עובר לשחקן הבא."},
+        {"אין מהלך חוקי", "אם אין מהלך חוקי, התור עובר לשחקן הבא. גם כשאין מהלך חוקי או כשהמכפלה היא 0, הטלת 6 מעניקה הטלה נוספת, עד למגבלת שלוש שישיות."},
         {"אכילת כלי יריב", "נחיתה על כלי יריב יחיד במשבצת לא מוגנת מחזירה אותו לטירה."},
-        {"משבצות מוגנות", "משבצות ההתחלה (#), ההגנה (★) ומסלול הבית מוגנות מאכילה. ברמה הקלה מוגרלות 4 משבצות הגנה ובבינונית 8."},
-        {"החץ ומסלול הבית", "כל כלי מתקדם במסלול עד לחץ בצבע שלו, שמוביל למסלול הבית האישי."},
-        {"חסימת Double Block", "שני כלים או יותר של אותו שחקן במשבצת יוצרים חסימה. יריב אינו יכול לנחות עליה או לעבור דרכה."},
+        {"משבצות מוגנות", "משבצות ההתחלה (#), ההגנה (★), ההפתעה ומסלול הבית מוגנות מאכילה. ברמה הקלה מוגרלות 4 משבצות הגנה ובבינונית 8, ובקשה 12."},
+        {"החץ ומסלול הבית", "חץ בצבע הכלי מסמן מעבר למסלול הפנימי הבא או למסלול הבית. חץ בצבע אחר נחשב למשבצת רגילה. אם נותרו צעדים, ממשיכים לנוע במסלול המתאים."},
+        {"חסימת Double Block", "שני כלים או יותר של אותו שחקן במשבצת יוצרים חסימה. יריב אינו יכול לנחות עליה או לעבור דרכה, קדימה או אחורה."},
         {"עצירה לפני חסימה", "אם יש תנועה מלאה על הלוח, אין לבחור תנועה חלקית. אחרת ניתן לעצור לפני החסימה. בהטלת 6 אפשר גם לבחור להוציא כלי מהטירה, אם היציאה חוקית."},
-        {"כניסה לבית הסיום", "כדי להכניס כלי לבית הסיום נדרשת תוצאת קובייה מדויקת."},
+        {"כניסה לבית הסיום", "כדי להכניס כלי לבית הסיום נדרש מספר צעדים מדויק. אם הוא גדול מהמרחק שנותר, יש לבחור מהלך חוקי אחר. הפתעת מעבר ישיר לסיום היא חריג."},
         {"ניצחון וסיום המשחק", "הראשון שמכניס את ארבעת הכלים לסיום מנצח. המשחק נגמר כשנותר שחקן אחד שלא סיים, ומוצג דירוג השחקנים."}
     };
 
-    // Additional mechanics introduced at the Medium difficulty.
+    // Easy-specific setup.
+    private static final String[][] EASY_RULES = {
+        {"הלוח הקל", "לוח בגודל 15×15, עם 52 משבצות במסלול המשותף, 4 משבצות התחלה, 4 חצים ו־4 משבצות הגנה. ברמה זו מטילים רק קוביית צעדים ואין משבצות שאלה או הפתעה."}
+    };
+
+    // Additional mechanics introduced at Medium; question and surprise rules also apply to Hard.
     private static final String[][] MEDIUM_RULES = {
-        {"הלוח הבינוני", "לוח בגודל 17×17, עם 116 משבצות מסלול, 8 חצים, 8 משבצות הגנה, 6 משבצות שאלה ו־2 משבצות הפתעה. המשבצות המיוחדות מוגרלות ללא חפיפה."},
-        {"קוביית Boost", "בנוסף לקוביית הצעדים מטילים קוביית Boost שתוצאותיה 1 עד 3. במסלול הרגיל מכפילים את תוצאת הצעדים בתוצאת המכפיל פחות 1. לדוגמה: 4 עם Boost 3 נותן 8 צעדים."},
-        {"המכפיל ומסלול הבית", "כלי שכבר נמצא במסלול הבית נע לפי קוביית הצעדים בלבד. תוצאת 6 בקוביית הצעדים קובעת זכאות להוצאה מהטירה ולהטלה נוספת, גם אם המכפיל הוא 1."},
+        {"הלוח הבינוני", "לוח בגודל 17×17, עם 116 משבצות במסלולים המשותפים (52+64), כולל 4 משבצות התחלה, 8 חצים, 8 הגנות, 6 שאלות ו־2 הפתעות. המיקום האקראי ללא חפיפה."},
+        {"קוביית Boost", "בנוסף לקוביית הצעדים מטילים קוביית Boost שתוצאותיה 1 עד 3. במסלולים המשותפים מכפילים את תוצאת הצעדים בתוצאת המכפיל פחות 1. לדוגמה: 4 עם Boost 3 נותן 8 צעדים."},
+        {"המכפיל ומסלול הבית", "כלי שכבר נמצא במסלול הבית נע לפי קוביית הצעדים בלבד. בקוביות Boost ו־UltraBoost תוצאה של 1 נותנת מכפלה 0 במסלול המשותף; חוק ה־6 נשאר בתוקף."},
         {"משבצות שאלה", "ירוק מציין שאלה קלה, צהוב שאלה בינונית ואדום שאלה קשה. בנחיתה על משבצת שאלה מוצגת שאלה אקראית מתאימה עם ארבע אפשרויות תשובה."},
         {"השפעת התשובה", "תשובה נכונה מקדמת ותשובה שגויה מחזירה לאחור: צעד אחד בשאלה קלה, שניים בבינונית ושלושה בקשה. התנועה כפופה לחוקי המסלול והחסימות."},
-        {"משבצות הפתעה", "בנחיתה נבחרת אחת משש הפתעות: הגעה לסיום (10%), הזזת יריב (10%), חזרה לטירה (10%), שלושה צעדים לאחור (30%), הפסד תור (30%) או UltraBoost מיוחד (10%)."},
+        {"משבצות הפתעה", "משבצת הפתעה מוגנת מאכילה. בנחיתה נבחרת אחת משש הפתעות: הגעה לסיום (10%), הזזת יריב (10%), חזרה לטירה (10%), שלושה צעדים לאחור (30%), הפסד תור (30%) או UltraBoost מיוחד (10%)."},
         {"הזזת כלי יריב", "בוחרים כלי יריב חוקי. הכלי נע לאחור במחצית תוצאת קוביית הצעדים, בעיגול כלפי מעלה. אם אין כלי יריב שניתן להזיז, ההפתעה מתבטלת."},
         {"הפסד תור", "אם לשחקן מגיעה הטלה נוספת בעקבות 6, רק ההטלה הנוספת מתבטלת והתור הבא שלו מתקיים כרגיל. אחרת הוא מפסיד את תורו הבא."},
-        {"הטלת UltraBoost מיוחדת", "ההפתעה מעניקה הטלה מיוחדת עם קוביית צעדים וקוביית UltraBoost (1 עד 6). הטלה מיוחדת אינה נספרת ברצף השישיות, והצעדים מחושבים לפי כלל המכפיל."},
+        {"הטלת UltraBoost מיוחדת", "ההפתעה מעניקה הטלה מיידית עם קוביית צעדים ו־UltraBoost (1 עד 6). ההטלה אינה נספרת ברצף השישיות ואינה מאפסת אותו. קבלת 6 מזכה בהטלה נוספת בכפוף לחוק ה־6."},
         {"שרשרת שאלות והפתעות", "אם תנועת כלי בעקבות שאלה או הפתעה מסתיימת במשבצת מיוחדת, מופעלת גם השאלה או ההפתעה החדשה. ההשפעה שייכת לבעל הכלי שנחת עליה."}
+    };
+
+    // Hard board setup and its regular UltraBoost die (FR-07–FR-17).
+    private static final String[][] HARD_RULES = {
+        {"הלוח הקשה", "לוח בגודל 19×19, עם שלושה מסלולים משותפים: חיצוני (72 משבצות), אמצעי (64) ופנימי (52). בסך הכול 188 משבצות במסלולים המשותפים, כולל המשבצות המיוחדות."},
+        {"משבצות מיוחדות ברמה הקשה", "בלוח 4 משבצות התחלה, 12 חצים, 12 משבצות הגנה, 9 משבצות שאלה (3 מכל רמה) ו־3 משבצות הפתעה. ההגנות, השאלות וההפתעות מוגרלות במסלולים המשותפים ללא חפיפה."},
+        {"קוביית UltraBoost", "בכל הטלה רגילה ברמה הקשה מטילים קוביית צעדים וקוביית UltraBoost, שתוצאותיה 1 עד 6 בהסתברות שווה. במסלול המשותף מכפילים את הצעדים בתוצאת UltraBoost פחות 1."},
+        {"דוגמה לחישוב צעדים ברמה הקשה", "אם קוביית הצעדים מראה 4 ו־UltraBoost מראה 6, מספר הצעדים הוא 20. אם UltraBoost מראה 1, המכפלה היא 0. כלי במסלול הבית נע לפי קוביית הצעדים בלבד."},
+        {"השאלות, ההפתעות והתורות ברמה הקשה", "כל חוקי השאלות וההפתעות של הרמה הבינונית חלים גם כאן, כולל הטלת UltraBoost מיוחדת, שלוש שישיות ברצף וביטול ההטלה הנוספת בלבד אם הפסד תור התקבל בעקבות 6."}
     };
 
     private RulesDialog() {}
@@ -81,7 +95,7 @@ public final class RulesDialog {
         headerText.setOpaque(false);
         headerText.setLayout(new BoxLayout(headerText, BoxLayout.Y_AXIS));
         JLabel title = rightLabel("חוקי המשחק", 21, true, TEXT);
-        JLabel subtitle = rightLabel("רמה קלה ובינונית · חוקי בסיס ותוספות", 13, false, MUTED);
+        JLabel subtitle = rightLabel("רמה קלה, בינונית וקשה · חוקי בסיס ותוספות", 13, false, MUTED);
         title.setAlignmentX(Component.RIGHT_ALIGNMENT);
         subtitle.setAlignmentX(Component.RIGHT_ALIGNMENT);
         headerText.add(title);
@@ -109,14 +123,7 @@ public final class RulesDialog {
         root.add(header, BorderLayout.NORTH);
 
         // Rule cards
-        JPanel cards = new JPanel();
-        cards.setLayout(new BoxLayout(cards, BoxLayout.Y_AXIS));
-        cards.setOpaque(false);
-        cards.setBorder(new EmptyBorder(16, 19, 16, 19));
-        cards.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        addRuleSection(cards, "חוקי הבסיס – רמה קלה ובינונית", RULES, 1);
-        cards.add(Box.createVerticalStrut(15));
-        addRuleSection(cards, "תוספות – רמה בינונית", MEDIUM_RULES, RULES.length + 1);
+        JPanel cards = createRulesCards();
 
         // Scrollable content
         JScrollPane scroll = new JScrollPane(cards, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -158,6 +165,24 @@ public final class RulesDialog {
         dialog.setVisible(true);
     }
 
+    /** Build every visible rules section in display order. Also usable by headless tests. */
+    static JPanel createRulesCards() {
+        JPanel cards = new JPanel();
+        cards.setLayout(new BoxLayout(cards, BoxLayout.Y_AXIS));
+        cards.setOpaque(false);
+        cards.setBorder(new EmptyBorder(16, 19, 16, 19));
+        cards.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        addRuleSection(cards, "חוקי הבסיס – כל הרמות", RULES, 1);
+        cards.add(Box.createVerticalStrut(15));
+        addRuleSection(cards, "רמה קלה", EASY_RULES, RULES.length + 1);
+        cards.add(Box.createVerticalStrut(15));
+        addRuleSection(cards, "תוספות – רמה בינונית", MEDIUM_RULES, RULES.length + EASY_RULES.length + 1);
+        cards.add(Box.createVerticalStrut(15));
+        addRuleSection(cards, "תוספות – רמה קשה", HARD_RULES,
+                RULES.length + EASY_RULES.length + MEDIUM_RULES.length + 1);
+        return cards;
+    }
+
     /** Add a named difficulty section without changing the existing card design. */
     private static void addRuleSection(JPanel cards, String heading, String[][] rules, int firstNumber) {
         JLabel section = rightLabel(heading, 16, true, TEXT);
@@ -179,9 +204,6 @@ public final class RulesDialog {
         card.setLayout(new BorderLayout(12, 0));
         card.setBorder(new EmptyBorder(12, 14, 12, 14));
         card.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        int height = description.length() > 125 ? 125 : 98;
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
-        card.setPreferredSize(new Dimension(575, height));
 
         // Number badge
         JPanel badge = new JPanel(new GridBagLayout()) {
@@ -226,6 +248,15 @@ public final class RulesDialog {
         doc.setParagraphAttributes(0, doc.getLength(), paragraph, false);
         text.add(explanation, BorderLayout.CENTER);
         card.add(text, BorderLayout.CENTER);
+
+        // Measure wrapped Hebrew text at a conservative width instead of guessing from length.
+        // The dialog scrolls vertically, so long explanations never need to be truncated.
+        explanation.setSize(new Dimension(470, Short.MAX_VALUE));
+        int height = Math.max(98, explanation.getPreferredSize().height
+                + title.getPreferredSize().height + 5 + 24 + 8);
+        card.setMinimumSize(new Dimension(0, height));
+        card.setPreferredSize(new Dimension(575, height));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
         return card;
     }
 

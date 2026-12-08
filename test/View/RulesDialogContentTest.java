@@ -3,52 +3,129 @@ package View;
 import static org.junit.jupiter.api.Assertions.*;
 import java.awt.Component;
 import java.awt.Container;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JPanel;
 import javax.swing.JLabel;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 
-/** Headless check of the actual cards used by the rules dialog. */
+/** Headless checks of the actual cards displayed by the rules dialog. */
 class RulesDialogContentTest {
-    @Test
-    void bothLevelsHaveSectionsAndAllRules() throws Exception {
-        Field commonField = RulesDialog.class.getDeclaredField("RULES");
-        Field mediumField = RulesDialog.class.getDeclaredField("MEDIUM_RULES");
-        commonField.setAccessible(true);
-        mediumField.setAccessible(true);
-        String[][] common = (String[][]) commonField.get(null);
-        String[][] medium = (String[][]) mediumField.get(null);
-        Method section = RulesDialog.class.getDeclaredMethod("addRuleSection", JPanel.class,
-                String.class, String[][].class, int.class);
-        section.setAccessible(true);
-        SwingUtilities.invokeAndWait(() -> {
-            JPanel cards = new JPanel();
-            try {
-                section.invoke(null, cards, "חוקי הבסיס – רמה קלה ובינונית", common, 1);
-                section.invoke(null, cards, "תוספות – רמה בינונית", medium, common.length + 1);
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
-            }
-            assertEquals(12, common.length);
-            assertEquals(10, medium.length);
-            List<JTextPane> panes = components(cards, JTextPane.class);
-            assertEquals(22, panes.size());
-            String text = String.join("\n", panes.stream().map(JTextPane::getText).toList());
-            assertTrue(text.contains("4 משבצות הגנה ובבינונית 8"));
-            assertTrue(text.contains("4 עם Boost 3 נותן 8 צעדים"));
-            assertTrue(text.contains("משבצת שאלה"));
-            assertTrue(text.contains("UltraBoost"));
-            assertTrue(text.contains("התור הבא שלו מתקיים כרגיל"));
-            assertTrue(components(cards, JLabel.class).stream()
-                    .anyMatch(label -> label.getText().equals("תוספות – רמה בינונית")));
-        });
+    /** Build the production card list on the Swing event-dispatch thread. */
+    private static JPanel cards() throws Exception {
+        AtomicReference<JPanel> result = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> result.set(RulesDialog.createRulesCards()));
+        return result.get();
     }
 
+    /** Read the real displayed explanations, rather than a separate test copy. */
+    private static String text(JPanel cards) {
+        return String.join("\n", components(cards, JTextPane.class).stream().map(JTextPane::getText).toList());
+    }
+
+    /** Verify all three levels are visible and that the existing rules were retained. */
+    @Test
+    void allLevelsHaveSectionsAndAllRules() throws Exception {
+        JPanel cards = cards();
+        List<String> labels = components(cards, JLabel.class).stream().map(JLabel::getText).toList();
+        assertTrue(labels.contains("חוקי הבסיס – כל הרמות"));
+        assertTrue(labels.contains("רמה קלה"));
+        assertTrue(labels.contains("תוספות – רמה בינונית"));
+        assertTrue(labels.contains("תוספות – רמה קשה"));
+        assertEquals(28, components(cards, JTextPane.class).size());
+        String displayed = text(cards);
+        assertTrue(displayed.contains("4 משבצות הגנה ובבינונית 8"));
+        assertTrue(displayed.contains("4 עם Boost 3 נותן 8 צעדים"));
+        assertTrue(displayed.contains("משבצת שאלה"));
+        assertTrue(displayed.contains("UltraBoost"));
+        assertTrue(displayed.contains("התור הבא שלו מתקיים כרגיל"));
+    }
+
+    @Test
+    void easyBoardRulesAreDisplayed() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("15×15"));
+        assertTrue(displayed.contains("52 משבצות במסלול המשותף"));
+        assertTrue(displayed.contains("אין משבצות שאלה או הפתעה"));
+    }
+
+    @Test
+    void mediumBoardRulesAreDisplayed() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("17×17"));
+        assertTrue(displayed.contains("116 משבצות במסלולים המשותפים"));
+        assertTrue(displayed.contains("6 שאלות ו־2 הפתעות"));
+    }
+
+    @Test
+    void hardBoardTrackSizesAreDisplayed() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("19×19"));
+        assertTrue(displayed.contains("חיצוני (72 משבצות), אמצעי (64) ופנימי (52)"));
+        assertTrue(displayed.contains("188 משבצות במסלולים המשותפים"));
+    }
+
+    @Test
+    void hardSpecialSquaresAreDisplayed() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("12 חצים, 12 משבצות הגנה, 9 משבצות שאלה (3 מכל רמה) ו־3 משבצות הפתעה"));
+        assertTrue(displayed.contains("ללא חפיפה"));
+    }
+
+    @Test
+    void hardRegularUltraBoostFormulaIsDisplayed() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("בכל הטלה רגילה ברמה הקשה"));
+        assertTrue(displayed.contains("1 עד 6 בהסתברות שווה"));
+        assertTrue(displayed.contains("בתוצאת UltraBoost פחות 1"));
+        assertTrue(displayed.contains("מספר הצעדים הוא 20"));
+    }
+
+    @Test
+    void zeroMultiplierDoesNotCancelSixPrivilege() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("אם UltraBoost מראה 1, המכפלה היא 0"));
+        assertTrue(displayed.contains("הטלת 6 מעניקה הטלה נוספת"));
+    }
+
+    @Test
+    void homePathUsesOnlyRegularDie() throws Exception {
+        assertTrue(text(cards()).contains("כלי במסלול הבית נע לפי קוביית הצעדים בלבד"));
+    }
+
+    @Test
+    void doubleBlockPartialMovementChoiceIsPreserved() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("אם יש תנועה מלאה על הלוח, אין לבחור תנועה חלקית"));
+        assertTrue(displayed.contains("בהטלת 6 אפשר גם לבחור להוציא כלי מהטירה"));
+    }
+
+    @Test
+    void lostTurnClarificationIsPreserved() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("רק ההטלה הנוספת מתבטלת והתור הבא שלו מתקיים כרגיל"));
+        assertTrue(displayed.contains("אחרת הוא מפסיד את תורו הבא"));
+    }
+
+    @Test
+    void specialRollDoesNotChangeSixStreak() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("ההטלה אינה נספרת ברצף השישיות ואינה מאפסת אותו"));
+        assertTrue(displayed.contains("ההטלה השלישית מתבטלת"));
+    }
+
+    @Test
+    void questionAndSurpriseRulesApplyToHard() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("כל חוקי השאלות וההפתעות של הרמה הבינונית חלים גם כאן"));
+        assertTrue(displayed.contains("משבצת הפתעה מוגנת מאכילה"));
+        assertTrue(displayed.contains("ההשפעה שייכת לבעל הכלי שנחת עליה"));
+    }
+
+    /** Collect descendants of a given Swing component type. */
     private static <T extends Component> List<T> components(Container root, Class<T> type) {
         List<T> result = new ArrayList<>();
         for (Component child : root.getComponents()) {
