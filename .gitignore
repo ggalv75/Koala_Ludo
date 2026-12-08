@@ -13,4 +13,4 @@ Thumbs.db
 # Keep .settings/org.eclipse.core.resources.prefs: it makes Eclipse read the Hebrew text as UTF-8.
 # Java crash reports
 hs_err_pid*.log
-replay_pid*.log
+replay_pid*.loggame_history.csv

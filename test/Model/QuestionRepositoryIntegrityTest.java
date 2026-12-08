@@ -27,11 +27,13 @@ class QuestionRepositoryIntegrityTest {
     @Test void rejectsTooSmallQuestionBank() throws IOException {
         String json = Files.readString(Path.of("src", "questions.json"), StandardCharsets.UTF_8)
                 .replace("\r\n", "\n").replace("\r", "\n");
-        int last = json.lastIndexOf(",\n    {");
-        // Drop the final question by replacing its object with whitespace.
-        int lastEnd = json.lastIndexOf("    }");
-        assertTrue(last > 0 && lastEnd > last);
-        IOException error = assertInvalid(json.substring(0, last) + json.substring(lastEnd + 5));
+        // Keep only the first 29 questions, whatever the size of the real bank.
+        int cut = -1;
+        for (int i = 0; i < 29; i++) {
+            cut = json.indexOf(",\n    {", cut + 1);
+            assertTrue(cut > 0, "The bank should have more than 29 questions");
+        }
+        IOException error = assertInvalid(json.substring(0, cut) + "\n  ]\n}\n");
         assertTrue(error.getMessage().contains("at least 30"),
                 "The reduced bank must be valid JSON rejected specifically for its size");
     }

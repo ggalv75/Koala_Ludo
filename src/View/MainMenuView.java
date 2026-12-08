@@ -34,6 +34,21 @@ public final class MainMenuView extends JPanel {
             Runnable onRules,
             Runnable onExit,
             GameSounds sounds) {
+        this(onNewGame, onRules, null, null, onExit, sounds);
+    }
+
+    /**
+     * Full menu (Ludo Project-V2, p. 6, system flow 1): new game, rules, game history and
+     * the protected question management. A null history or questions action leaves that
+     * button disabled; {@code sounds} may be null to hide the music button.
+     */
+    public MainMenuView(
+            Runnable onNewGame,
+            Runnable onRules,
+            Runnable onHistory,
+            Runnable onQuestions,
+            Runnable onExit,
+            GameSounds sounds) {
 
         setLayout(new GridBagLayout());
         setOpaque(true);
@@ -114,9 +129,11 @@ public final class MainMenuView extends JPanel {
 
         JButton rules = new MenuButton("חוקי המשחק", false);
 
-        JButton history = new MenuButton("היסטוריית משחקים  \u2022  בקרוב", false);
+        JButton history = new MenuButton(onHistory == null
+                ? "היסטוריית משחקים  \u2022  בקרוב" : "היסטוריית משחקים", false);
 
-        JButton questions = new MenuButton("ניהול שאלות  \u2022  בקרוב", false);
+        JButton questions = new MenuButton(onQuestions == null
+                ? "ניהול שאלות  \u2022  בקרוב" : "ניהול שאלות (מנהל)", false);
 
         JButton exit = new MenuButton("יציאה", false);
 
@@ -127,9 +144,11 @@ public final class MainMenuView extends JPanel {
         questions.setName("menu-questions");
         exit.setName("menu-exit");
 
-        // Planned for iteration 3.
-        history.setEnabled(false);
-        questions.setEnabled(false);
+        // FR-52: history for every user; FR-54: question management after an administrator login.
+        history.setEnabled(onHistory != null);
+        questions.setEnabled(onQuestions != null);
+        if (onHistory != null) history.addActionListener(e -> onHistory.run());
+        if (onQuestions != null) questions.addActionListener(e -> onQuestions.run());
 
         newGame.addActionListener(e -> onNewGame.run());
 
