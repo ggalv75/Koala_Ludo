@@ -243,29 +243,18 @@ public final class GameSetupView extends JPanel {
 	    panel.setOpaque(false);
 	    panel.add(label("רמת קושי", 13, true, MUTED), BorderLayout.NORTH);
 	
-	    JPanel levels = new JPanel(new GridLayout(1, 3, 8, 0));
+	    JPanel levels = new JPanel(new GridLayout(1, Difficulty.values().length, 8, 0));
 	    levels.setOpaque(false);
-	    levels.add(createDifficultyButton(Difficulty.EASY));
-	    levels.add(createDifficultyButton(Difficulty.MEDIUM));
-	    levels.add(createDifficultyCard("קשה", "בקרוב"));
+	
+	    for (Difficulty difficulty : Difficulty.values()) {
+	        levels.add(createDifficultyButton(difficulty));
+	    }
 	
 	    panel.add(levels, BorderLayout.CENTER);
 	    refreshDifficultyButtons();
 	    return panel;
 	}
-
-	private JPanel createDifficultyCard(String title, String description) {
-	    RoundedPanel card = new RoundedPanel(new GridLayout(2, 1, 0, 2), ROW_BACKGROUND, BORDER, 10);
-	    card.setName("difficulty-" + title);
-	    JLabel heading = label("נעול · " + title, 14, true, MUTED);
-	    heading.setHorizontalAlignment(SwingConstants.CENTER);
-	    JLabel hint = label(description, 11, false, MUTED);
-	    hint.setHorizontalAlignment(SwingConstants.CENTER);
-	    card.add(heading);
-	    card.add(hint);
-	    return card;
-	}
-
+	
 	private JToggleButton createDifficultyButton(Difficulty difficulty) {
 		JToggleButton button = new JToggleButton(difficulty.displayName());
 	    button.setName("difficulty-" + difficulty.name());
