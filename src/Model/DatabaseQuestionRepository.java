@@ -54,6 +54,13 @@ public final class DatabaseQuestionRepository {
         this.database = Objects.requireNonNull(database, "database");
     }
 
+    /** Lets startup avoid opening the distribution seed after a completed import. */
+    synchronized boolean isInitialized() throws SQLException {
+        try (Connection connection = database.openConnection()) {
+            return imported(connection);
+        }
+    }
+
     /**
      * Run during startup, before exposing repositories to gameplay
      * or administration.

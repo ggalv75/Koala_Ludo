@@ -29,3 +29,6 @@ hs_err_pid*.log
 replay_pid*.log
 # Local database encryption keys
 *.key
+
+# Private bootstrap key and temporary decrypted development banks
+/local-config/

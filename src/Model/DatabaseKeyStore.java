@@ -69,6 +69,22 @@ public final class DatabaseKeyStore {
                     "Database exists but its encryption key is missing");
         }
 
+        return createKeyIfMissing(key);
+    }
+
+    /** Read a key without ever creating or replacing it. */
+    public static synchronized char[] loadExisting(Path keyFile) throws IOException {
+        return readKey(Objects.requireNonNull(keyFile, "keyFile").toAbsolutePath().normalize());
+    }
+
+    /** Build-time seed preparation only; application startup uses loadExisting. */
+    public static synchronized char[] loadOrCreateSeedKey(Path keyFile) throws IOException {
+        Path key = Objects.requireNonNull(keyFile, "keyFile").toAbsolutePath().normalize();
+        return exists(key) ? readKey(key) : createKeyIfMissing(key);
+    }
+
+    private static char[] createKeyIfMissing(Path key) throws IOException {
+
         Files.createDirectories(key.getParent());
 
         byte[] randomBytes = new byte[KEY_BYTES];

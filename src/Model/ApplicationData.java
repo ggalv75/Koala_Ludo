@@ -33,14 +33,18 @@ public final class ApplicationData implements AutoCloseable {
 
     /** The bundled bank is a validated seed; existing database content is never overwritten. */
     public static ApplicationData open(Path directory) throws IOException, SQLException {
-        return open(directory, QuestionRepository.fromResources());
+        return openInternal(directory, null);
     }
 
     /** Explicit directory and seed allow isolated integration tests. */
     public static ApplicationData open(Path directory, QuestionRepository seed)
             throws IOException, SQLException {
+        return openInternal(directory, Objects.requireNonNull(seed, "seed"));
+    }
+
+    private static ApplicationData openInternal(Path directory, QuestionRepository seed)
+            throws IOException, SQLException {
         Path root = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
-        Objects.requireNonNull(seed, "seed");
         Path databaseBase = root.resolve("data").resolve("koala");
         Path keyFile = root.resolve("keys").resolve("koala-db.key");
         char[] key = DatabaseKeyStore.loadOrCreate(databaseBase, keyFile);
@@ -52,7 +56,9 @@ public final class ApplicationData implements AutoCloseable {
         }
         try {
             DatabaseQuestionRepository questions = new DatabaseQuestionRepository(database);
-            questions.importOnce(seed);
+            if (!questions.isInitialized()) {
+                questions.importOnce(seed == null ? QuestionRepository.fromResources() : seed);
+            }
             ApplicationData data = new ApplicationData(root, database, questions);
             data.loadQuestionBank();
             data.administrators.needsInitialSetup();

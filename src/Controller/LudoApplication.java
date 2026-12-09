@@ -2,6 +2,7 @@ package Controller;
 
 import Model.ApplicationData;
 import Model.GameHistoryRepository;
+import Model.QuestionSeedCipher;
 import View.Dialogs;
 import View.GameSounds;
 import View.SoundManager;
@@ -22,9 +23,11 @@ public final class LudoApplication {
             // Database work runs before creating Swing components.
             data = ApplicationData.openDefault();
         } catch (IOException | SQLException | RuntimeException error) {
-            SwingUtilities.invokeLater(() -> Dialogs.error(null,
-                    "לא ניתן לפתוח את נתוני המשחק.\n"
-                            + "יש לוודא שקובצי הנתונים ומפתח ההצפנה זמינים."));
+            String message = error instanceof QuestionSeedCipher.MissingSeedKeyException
+                    ? "להפעלה הראשונה יש לצרף את הקובץ koala-seed.key לצד קובץ ה־JAR."
+                    : "לא ניתן לפתוח את נתוני המשחק.\n"
+                            + "יש לוודא שקובצי הנתונים ומפתח ההצפנה זמינים.";
+            SwingUtilities.invokeLater(() -> Dialogs.error(null, message));
             return;
         }
         SwingUtilities.invokeLater(() -> {

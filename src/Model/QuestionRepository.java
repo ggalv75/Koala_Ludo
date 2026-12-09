@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -41,7 +42,7 @@ public final class QuestionRepository {
     public static QuestionRepository fromResources(Random random) throws IOException {
         try (InputStream stream = QuestionRepository.class.getResourceAsStream(RESOURCE)) {
             if (stream == null) throw new IOException("Missing classpath resource: " + RESOURCE);
-            return read(stream.readAllBytes(), random);
+            return fromEncryptedBytes(stream.readAllBytes(), random);
         }
     }
 
@@ -76,17 +77,26 @@ public final class QuestionRepository {
         return new QuestionRepository(loaded, answers, random);
     }
 
-    /** Load a JSON bank from disk for tests and development without a decryption key. */
+    /** Explicit development import; plaintext is accepted only through this file API. */
     public static QuestionRepository fromFile(Path path, Random random) throws IOException {
         Objects.requireNonNull(path, "path");
-        return read(Files.readAllBytes(path), random);
+        return read(Files.readAllBytes(path), random, true);
+    }
+
+    /** Bundled release resources must never fall back to plaintext answer indexes. */
+    static QuestionRepository fromEncryptedBytes(byte[] bytes, Random random) throws IOException {
+        return read(bytes, random, false);
     }
 
     /** Parse and validate the complete question bank before exposing any questions. */
-    private static QuestionRepository read(byte[] bytes, Random random) throws IOException {
+    private static QuestionRepository read(byte[] bytes, Random random, boolean allowPlaintext) throws IOException {
         Objects.requireNonNull(random, "random");
         Object parsed = new JsonParser(new String(bytes, StandardCharsets.UTF_8)).parse();
         Map<?, ?> root = requireObject(parsed, "root");
+        boolean encrypted = QuestionSeedCipher.FORMAT.equals(root.get("answerFormat"));
+        if ((!encrypted && root.containsKey("answerFormat")) || (!encrypted && !allowPlaintext)) {
+            throw new IOException("Bundled questions require the supported encrypted answer format");
+        }
         Object rawQuestions = root.get("questions");
         if (!(rawQuestions instanceof List<?> items)) {
             throw new IOException("JSON root must contain a questions array");
@@ -95,6 +105,8 @@ public final class QuestionRepository {
 
         Map<Integer, Question> loaded = new LinkedHashMap<>();
         Map<Integer, Integer> answers = new LinkedHashMap<>();
+        byte[] seedKey = null;
+        try {
         for (Object raw : items) {
             Map<?, ?> q = requireObject(raw, "question entry");
             int id = requireInt(q, "id");
@@ -119,15 +131,28 @@ public final class QuestionRepository {
                 }
                 options.add(answer);
             }
-            int correctIndex = requireInt(q, "correctOptionIndex");
-            if (correctIndex < 0 || correctIndex >= 4) {
-                throw new IOException("Invalid correctOptionIndex for question " + id);
-            }
+            final Question question;
             try {
-                loaded.put(id, new Question(id, topic, text, options, level));
+                question = new Question(id, topic, text, options, level);
             } catch (IllegalArgumentException | NullPointerException error) {
                 throw new IOException("Invalid question " + id + ": " + error.getMessage(), error);
             }
+            final int correctIndex;
+            if (encrypted) {
+                if (q.containsKey("correctOptionIndex")) {
+                    throw new IOException("Plaintext answer index in encrypted bank for question " + id);
+                }
+                String cipherText = requireString(q, "encryptedAnswer");
+                if (seedKey == null) seedKey = QuestionSeedCipher.loadConfiguredKey();
+                correctIndex = QuestionSeedCipher.decryptAnswer(question, cipherText, seedKey);
+            } else {
+                if (q.containsKey("encryptedAnswer")) throw new IOException("Mixed answer formats");
+                correctIndex = requireInt(q, "correctOptionIndex");
+                if (correctIndex < 0 || correctIndex >= 4) {
+                    throw new IOException("Invalid correctOptionIndex for question " + id);
+                }
+            }
+            loaded.put(id, question);
             answers.put(id, correctIndex);
         }
         for (QuestionLevel level : QuestionLevel.values()) {
@@ -136,6 +161,9 @@ public final class QuestionRepository {
             }
         }
         return new QuestionRepository(loaded, answers, random);
+        } finally {
+            if (seedKey != null) Arrays.fill(seedKey, (byte) 0);
+        }
     }
 
     /** Require a JSON object instead of accepting malformed question structures. */
