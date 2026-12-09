@@ -6,11 +6,24 @@ build/
 *.jar
 .metadata/
 
+# Required database dependency
+!lib/h2-2.4.240.jar
+
+# Local database files
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Local game history
+game_history.csv
+
 # OS files
 .DS_Store
 Thumbs.db
 
-# Keep .settings/org.eclipse.core.resources.prefs: it makes Eclipse read the Hebrew text as UTF-8.
+# Keep .settings/org.eclipse.core.resources.prefs:
+# it makes Eclipse read the Hebrew text as UTF-8.
+
 # Java crash reports
 hs_err_pid*.log
-replay_pid*.loggame_history.csv
+replay_pid*.log
