@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -16,7 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 
-/** Loads the JSON question bank, validates it, and selects level-matched questions. */
+/** Immutable game question bank, loaded from JSON or a database snapshot. */
 public final class QuestionRepository {
     private static final String RESOURCE = "/questions.json";
     private final Map<Integer, Question> questions;
@@ -47,6 +48,32 @@ public final class QuestionRepository {
     /** Load the bundled bank with a securely seeded random source. */
     public static QuestionRepository fromResources() throws IOException {
         return fromResources(new SecureRandom());
+    }
+
+    /** Load an independent snapshot for a new game without exposing answer indexes to the View. */
+    public static QuestionRepository fromDatabase(DatabaseQuestionRepository repository)
+            throws SQLException, IOException {
+        return fromDatabase(repository, new SecureRandom());
+    }
+
+    /** A running game retains this snapshot even when the persistent bank is edited. */
+    public static QuestionRepository fromDatabase(DatabaseQuestionRepository repository, Random random)
+            throws SQLException, IOException {
+        Objects.requireNonNull(repository, "repository");
+        Objects.requireNonNull(random, "random");
+        Map<Integer, Question> loaded = new LinkedHashMap<>();
+        Map<Integer, Integer> answers = new LinkedHashMap<>();
+        for (DatabaseQuestionRepository.Entry entry : repository.findAll()) {
+            Question question = entry.publicQuestion();
+            loaded.put(question.id(), question);
+            answers.put(question.id(), entry.draft().correctIndex());
+        }
+        for (QuestionLevel level : QuestionLevel.values()) {
+            if (loaded.values().stream().noneMatch(question -> question.level() == level)) {
+                throw new IOException("No database questions available for level " + level);
+            }
+        }
+        return new QuestionRepository(loaded, answers, random);
     }
 
     /** Load a JSON bank from disk for tests and development without a decryption key. */
@@ -144,7 +171,7 @@ public final class QuestionRepository {
         return Optional.of(candidates.get(random.nextInt(candidates.size())));
     }
 
-    /** Compare one selected answer with its index stored in the JSON question bank (FR-36). */
+    /** Compare a selected answer with the protected answer index in this snapshot (FR-36). */
     public boolean isCorrect(int questionId, int selectedIndex) {
         if (selectedIndex < 0 || selectedIndex > 3) throw new IllegalArgumentException("Answer index must be 0..3");
         Integer correctIndex = correctOptionIndexes.get(questionId);
@@ -299,3 +326,4 @@ public final class QuestionRepository {
         private IOException error(String reason) { return new IOException(reason + " at character " + index); }
     }
 }
+
