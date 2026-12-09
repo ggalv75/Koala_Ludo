@@ -6,6 +6,7 @@ import View.GameSounds.SoundEffect;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -20,6 +21,7 @@ public final class GameController {
 	private final GameSounds sounds;
 	private final GameHistoryRepository history;
 	private final AdminAuthenticator authenticator;
+	private final ApplicationData applicationData;
 	private GameEngine engine;
 	private GameBoardView boardView;
 	private GameSetupView setupView;
@@ -44,9 +46,21 @@ public final class GameController {
 	 * @param authenticator checks the administrator login before question management (FR-54)
 	 */
 	public GameController(GameSounds sounds, GameHistoryRepository history, AdminAuthenticator authenticator) {
+		this(sounds, history, authenticator, null);
+	}
+
+	/** Production Controller: persistent accounts and questions share the same data context. */
+	public GameController(GameSounds sounds, GameHistoryRepository history, ApplicationData applicationData) {
+		this(sounds, history, Objects.requireNonNull(applicationData, "applicationData").authentication(),
+				applicationData);
+	}
+
+	private GameController(GameSounds sounds, GameHistoryRepository history,
+			AdminAuthenticator authenticator, ApplicationData applicationData) {
 		this.sounds = Objects.requireNonNull(sounds);
 		this.history = Objects.requireNonNull(history);
 		this.authenticator = Objects.requireNonNull(authenticator);
+		this.applicationData = applicationData;
 	}
 
 	/** A history file in the temp folder that is deleted when the JVM exits. */
@@ -64,6 +78,7 @@ public final class GameController {
 
 	/** Reset the current session and display the main menu. */
 	private void showMainMenu() {
+		if (applicationData != null) applicationData.authentication().logout();
 		leaveCurrentGame();
 		window.showScreen(new MainMenuView(this::showSetup, this::showRules, this::showHistory,
 				this::openQuestionManagement, this::exitApplication, sounds));
@@ -93,18 +108,39 @@ public final class GameController {
 	 * FR-54, NFR-03: the question management wizard opens only after an administrator logs in.
 	 */
 	private void openQuestionManagement() {
-		AdminLoginDialog.Outcome outcome = AdminLoginDialog.show(window.component(), authenticator);
-		if (outcome == AdminLoginDialog.Outcome.LOCKED) {
-			Dialogs.error(window.component(), "בוצעו " + AdminLoginDialog.MAX_ATTEMPTS
-					+ " ניסיונות כניסה שגויים. הגישה לניהול השאלות נחסמה.");
-		} else if (outcome == AdminLoginDialog.Outcome.AUTHENTICATED) {
-			showQuestionManagement();
+		try {
+			if (applicationData != null) {
+				applicationData.authentication().logout();
+				if (applicationData.administrators().needsInitialSetup()
+						&& !AdminSetupDialog.show(window.component(),
+								DatabaseAdminCredentialStore.MIN_PASSWORD_LENGTH,
+								applicationData.administrators()::initializeFirstAdministrator)) {
+					return;
+				}
+			}
+			AdminLoginDialog.Outcome outcome = AdminLoginDialog.show(window.component(), authenticator);
+			if (outcome == AdminLoginDialog.Outcome.LOCKED) {
+				Dialogs.error(window.component(), "בוצעו " + AdminLoginDialog.MAX_ATTEMPTS
+						+ " ניסיונות כניסה שגויים. הגישה לניהול השאלות נחסמה.");
+			} else if (outcome == AdminLoginDialog.Outcome.AUTHENTICATED) {
+				showQuestionManagement();
+			}
+		} catch (SQLException | RuntimeException problem) {
+			if (applicationData != null) applicationData.authentication().logout();
+			Dialogs.error(window.component(), "לא ניתן לפתוח את ניהול השאלות. נסו שוב.");
 		}
 	}
 
 	/** Entry point of the question management wizard, reached only after a successful login. */
 	private void showQuestionManagement() {
-		Dialogs.info(window.component(), "ניהול שאלות", "הכניסה אושרה. אשף ניהול השאלות ייפתח כאן.");
+		if (applicationData == null) {
+			Dialogs.info(window.component(), "ניהול שאלות", "הכניסה אושרה. אשף ניהול השאלות ייפתח כאן.");
+			return;
+		}
+		applicationData.authentication().requireAdministrator();
+		window.showScreen(new QuestionDialog.QuestionManagementView(
+				new QuestionManagementGatewayAdapter(applicationData.questionManagement()),
+				this::showMainMenu));
 	}
 
 	/** Show player and difficulty configuration. */
@@ -118,15 +154,17 @@ public final class GameController {
 		Dialogs.rules(window.component());
 	}
 
-	/** Load the plain JSON question bank before starting a Medium game. */
+	/** Each Medium or Hard game receives its own immutable question bank snapshot. */
 	private boolean configureQuestionBank(GameEngine newEngine, Difficulty difficulty) {
 		if (difficulty == Difficulty.EASY)
 			return true;
 		try {
-			newEngine.configureQuestions(new QuestionService(QuestionRepository.fromResources()));
+			QuestionRepository bank = applicationData == null
+					? QuestionRepository.fromResources() : applicationData.loadQuestionBank();
+			newEngine.configureQuestions(new QuestionService(bank));
 			return true;
-		} catch (IOException | IllegalArgumentException error) {
-			Dialogs.error(window.component(), "לא ניתן לטעון את מאגר השאלות (questions.json): " + error.getMessage());
+		} catch (IOException | SQLException | RuntimeException error) {
+			Dialogs.error(window.component(), "לא ניתן לטעון את מאגר השאלות. יש לבדוק את קובצי הנתונים.");
 			return false;
 		}
 	}
@@ -253,6 +291,8 @@ public final class GameController {
 
 	/** Close the application window and terminate the process. */
 	private void exitApplication() {
+		leaveCurrentGame();
+		if (applicationData != null) applicationData.close();
 		sounds.shutdown();
 		window.close();
 		System.exit(0);
