@@ -83,6 +83,15 @@ public final class DatabaseKeyStore {
         return exists(key) ? readKey(key) : createKeyIfMissing(key);
     }
 
+    /**
+     * One-time code for creating the first administrator. Written to the
+     * private keys folder with owner-only permissions, so only someone who
+     * can read the installing user's files can finish the setup.
+     */
+    public static synchronized char[] loadOrCreateSetupCode(Path codeFile) throws IOException {
+        return loadOrCreateSeedKey(codeFile);
+    }
+
     private static char[] createKeyIfMissing(Path key) throws IOException {
 
         Files.createDirectories(key.getParent());

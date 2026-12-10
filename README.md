@@ -1,18 +1,29 @@
-# לודו קואלה – איטרציה 2
+# לודו קואלה – איטרציה 3
 
-גרסת איטרציה 2 של משחק ה-Ludo של קבוצת Koala: משחק מלא ל-2–4 שחקנים ברמה הקלה וברמה הבינונית, כולל קוביית Boost, משבצות שאלה והפתעה, לפי סעיף 5.2.1 ב-SDP.
+גרסת איטרציה 3 של משחק ה-Ludo של קבוצת Koala: משחק מלא ל-2–4 שחקנים ברמה הקלה וברמה הבינונית, כולל קוביית Boost, משבצות שאלה והפתעה, לפי סעיף 5.2.1 ב-SDP.
 
 ## הרצה
 
 - נדרשת Java 17 ומעלה.
-- ה-JAR לא נשמר בגיט. בונים אותו ב-Eclipse: File → Export → Java → Runnable JAR file, עם Launch configuration של `LudoApplication`, ושומרים בשם `LudoKoala.jar`.
+- ה-JAR לא נשמר בגיט. בונים אותו ב-Eclipse: File → Export → Java → Runnable JAR file, עם Launch configuration של `LudoApplication`, בוחרים **Package required libraries into generated JAR** (כדי ש-`lib/h2-2.4.240.jar` ייכנס ל-JAR), ושומרים בשם `LudoKoala.jar`.
+- **בהפעלה הראשונה** צריך את הקובץ `koala-seed.key` באותה תיקייה של `LudoKoala.jar`. בלעדיו המשחק מציג הודעה ולא נפתח. אפשר גם להצביע על קובץ במקום אחר: `java -Dkoala.seedKeyFile=<נתיב> -jar LudoKoala.jar`.
 - הרצה ב-Windows: לחיצה כפולה על `LudoKoala.jar`, או `java -jar LudoKoala.jar` משורת הפקודה.
-- המשחק לא משתמש בקבצים חיצוניים או בנתיבים מקומיים, ולכן רץ מכל תיקייה (NFR-07). מאגר השאלות `questions.json` נמצא בתיקייה `src` ונארז בתוך ה-JAR, והוא נטען מה-classpath.
+- מאגר השאלות `questions.json` נמצא בתיקייה `src` ונארז בתוך ה-JAR. התשובות הנכונות בו מוצפנות, ולכן הוא נקרא רק עם `koala-seed.key`.
+
+### איפה נשמרים הנתונים
+
+| קובץ | מיקום | תוכן |
+|---|---|---|
+| `koala.mv.db` | `~/.koala-ludo/data/` (ב-Windows: `C:\Users\<שם>\.koala-ludo\data\`) | בסיס הנתונים המוצפן: השאלות וחשבון המנהל |
+| `koala-db.key` | `~/.koala-ludo/keys/` | מפתח ההצפנה של בסיס הנתונים |
+| `admin-setup.key` | `~/.koala-ludo/keys/` | קוד חד-פעמי להגדרת המנהל הראשון. נמחק אחרי ההגדרה |
+| `game_history.csv` | התיקייה של `LudoKoala.jar` | היסטוריית המשחקים (FR-50) |
 
 ## Eclipse
 
 1. File → Import → General → Existing Projects into Workspace, ולבחור את התיקייה.
-2. להריץ את `Controller.LudoApplication` כ-Java Application.
+2. לשים את `koala-seed.key` בתיקייה `local-config` שבתיקיית הפרויקט (`local-config/koala-seed.key`). התיקייה לא נכנסת לגיט.
+3. להריץ את `Controller.LudoApplication` כ-Java Application.
 
 בדיקות: לחיצה ימנית על התיקייה `test` ← Run As ← JUnit Test (JUnit 5).
 
@@ -48,6 +59,42 @@
 - הקובץ `game_history.csv` נוצר בתיקייה של `LudoKoala.jar` (או בתיקיית הפרויקט כשמריצים מ-Eclipse), עם שורת הכותרות `gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration`. הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
 - חלון הכניסה מסתיר את הסיסמה, מוחק אותה מהזיכרון אחרי הבדיקה, לא מגלה אם שם המשתמש או הסיסמה שגויים, ונחסם אחרי 3 ניסיונות. הבדיקה עצמה נעשית במחלקה שמממשת `AdminAuthenticator` (שמירת הפרטים המוצפנים, NFR-04).
 - בדיקות: `GameHistoryRepositoryTest` (14 בדיקות יחידה), `HistoryViewTest`, `AdminLoginDialogTest`, `GameControllerHistoryTest`, `StepCalculationWhiteBoxTest` (WB-05).
+
+## מפתחות והגדרת מנהל
+
+| מפתח | מי יוצר | איפה נשמר | מה קורה אם הוא אבד |
+|---|---|---|---|
+| `koala-seed.key` (מפתח המאגר) | הצוות, פעם אחת, עם `QuestionSeedTool` | אצל חברי הצוות בלבד, ב-`local-config`, ומועבר עם ה-JAR למי שמתקין. לא נכנס לגיט (`*.key` ו-`/local-config/` ב-`.gitignore`) | אי אפשר לאתחל בסיס נתונים חדש או להוסיף שאלות חדשות מהמאגר. בסיס נתונים קיים ממשיך לעבוד |
+| `koala-db.key` (מפתח בסיס הנתונים) | המשחק, בהפעלה הראשונה, עם הרשאות קריאה לבעל החשבון בלבד | `~/.koala-ludo/keys/` | אי אפשר לפתוח את בסיס הנתונים. המשחק לא יוצר מפתח חדש במקומו, כדי לא לדרוס נתונים |
+
+- מגבים את `koala-db.key` יחד עם `koala.mv.db`. גיבוי של אחד בלי השני לא שימושי.
+- אם המשחק מודיע שבסיס הנתונים קיים אבל המפתח חסר, לא מוחקים את `koala.mv.db`: מחזירים את המפתח מהגיבוי.
+- **המנהל הראשון:** בהפעלה הראשונה המשחק יוצר את `~/.koala-ludo/keys/admin-setup.key`, עם הרשאות לבעל החשבון בלבד. בפעם הראשונה שנכנסים ל"ניהול שאלות" נפתח חלון הגדרת מנהל, ובו מדביקים את השורה השנייה מהקובץ. בלי הקוד אי אפשר ליצור מנהל, כך שרק מי שיש לו גישה לקבצים של המשתמש שהתקין את המשחק יכול להגדיר אותו. אחרי שהמנהל נוצר הקובץ נמחק, והחלון לא מופיע שוב.
+
+## עדכון מאגר השאלות
+
+מוסיפים שאלות (למשל כדי להגיע ל-40) כך:
+
+1. מפענחים את המאגר לקובץ עבודה, מתיקיית הפרויקט (אחרי Build ב-Eclipse):
+   ```
+   java -cp bin;lib/h2-2.4.240.jar Model.QuestionSeedTool decrypt src/questions.json local-config/questions-plain.json local-config/koala-seed.key
+   ```
+   (ב-macOS וב-Linux מפרידים ב-`:` במקום `;`.) הכלי שומר קבצים מפוענחים רק בתוך `local-config`.
+2. מוסיפים את השאלות ל-`local-config/questions-plain.json`. לכל שאלה חדשה נותנים `id` חדש, גבוה מכל ה-`id` הקיימים. **לא משנים ולא ממחזרים `id` של שאלה קיימת**, כי לפיו המשחק יודע אילו שאלות כבר הוכנסו לכל בסיס נתונים.
+3. מצפינים בחזרה, **עם אותו `koala-seed.key`** (מפתח אחר ייצור מאגר שהעותקים הקיימים של המפתח לא פותחים):
+   ```
+   java -cp bin;lib/h2-2.4.240.jar Model.QuestionSeedTool encrypt local-config/questions-plain.json src/questions.json local-config/koala-seed.key
+   ```
+4. מריצים את הבדיקות, ומכניסים לגיט רק את `src/questions.json`.
+
+מה קורה בבסיסי נתונים שכבר אותחלו:
+
+- בהפעלה הבאה המשחק משווה את `questions.json` שב-JAR לזה שהוכנס בפעם הקודמת (לפי SHA-256, בלי לפענח). אם הקובץ השתנה, נוספות רק השאלות שה-`id` שלהן עוד לא הוכנס לבסיס הנתונים הזה. הכול קורה בטרנזקציה אחת.
+- שאלות קיימות לא משתנות ולא נמחקות. מה שהמנהל ערך נשאר, ושאלה שהמנהל מחק לא חוזרת.
+- השאלות החדשות מקבלות מספר חדש מבסיס הנתונים, כך שהן לא מתנגשות בשאלות שהמנהל הוסיף.
+- תיקון של שאלה קיימת ב-`questions.json` מגיע רק להתקנות חדשות. בהתקנה קיימת מתקנים אותה ממסך ניהול השאלות.
+- כדי להוסיף את השאלות החדשות צריך את `koala-seed.key` בהפעלה הזו. אם הוא חסר, המשחק עולה עם השאלות הקיימות ומנסה שוב בהפעלה הבאה.
+- הטבלה `seed_questions` שומרת אילו שאלות מהמאגר כבר הוכנסו. בבסיסי נתונים שנוצרו לפני שהיא נוספה, המשחק ממלא אותה פעם אחת לפי הסימון `questions-seed-v1`.
 
 ## ארכיטקטורה
 
@@ -117,7 +164,7 @@
 | FR-35, FR-36 – הצגת השאלה ובדיקת התשובה | `QuestionDialog`, `QuestionService` |
 | FR-37 – 1/2/3 צעדים קדימה או אחורה לפי הרמה | `QuestionMovementRules` |
 
-מאגר השאלות (`src/questions.json`) כולל 30 שאלות: 10 בכל רמה.
+מאגר השאלות (`src/questions.json`) כולל 36 שאלות: 12 בכל רמה.
 
 ### מנגנון ההפתעות (דור)
 

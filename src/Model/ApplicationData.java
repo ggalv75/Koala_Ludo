@@ -1,9 +1,14 @@
 package Model;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Objects;
 
 /** Owns the persistent database, administrator session and question services. */
@@ -56,17 +61,95 @@ public final class ApplicationData implements AutoCloseable {
         }
         try {
             DatabaseQuestionRepository questions = new DatabaseQuestionRepository(database);
+            // Tests that pass an explicit seed have no bundled file to fingerprint.
+            String fingerprint = seed == null ? bundledSeedFingerprint() : null;
             if (!questions.isInitialized()) {
-                questions.importOnce(seed == null ? QuestionRepository.fromResources() : seed);
+                QuestionRepository bank = seed == null ? QuestionRepository.fromResources() : seed;
+                questions.importOnce(bank);
+                questions.applySeedUpdates(bank, fingerprint);
+            } else if (seed != null || questions.seedUpdateNeeded(fingerprint)) {
+                applyNewSeedQuestions(questions, seed, fingerprint);
             }
             ApplicationData data = new ApplicationData(root, database, questions);
             data.loadQuestionBank();
-            data.administrators.needsInitialSetup();
+            if (data.administrators.needsInitialSetup()) {
+                char[] code = DatabaseKeyStore.loadOrCreateSetupCode(data.setupCodeFile());
+                Arrays.fill(code, '\0');
+            }
             return data;
         } catch (IOException | SQLException | RuntimeException error) {
             database.close();
             throw error;
         }
+    }
+
+    /**
+     * A newer JAR may bundle more questions. Only questions this database
+     * never received are added; edits and deletions are kept. Without the
+     * seed key the game keeps the current bank and tries again next launch.
+     */
+    private static void applyNewSeedQuestions(DatabaseQuestionRepository questions,
+                                              QuestionRepository seed, String fingerprint)
+            throws IOException, SQLException {
+        final QuestionRepository bank;
+        try {
+            bank = seed == null ? QuestionRepository.fromResources() : seed;
+        } catch (QuestionSeedCipher.MissingSeedKeyException missingKey) {
+            return;
+        }
+        questions.applySeedUpdates(bank, fingerprint);
+    }
+
+    /** SHA-256 of the bundled questions.json; reading it needs no seed key. */
+    static String bundledSeedFingerprint() throws IOException {
+        try (InputStream stream = ApplicationData.class.getResourceAsStream("/questions.json")) {
+            if (stream == null) throw new IOException("Missing classpath resource: /questions.json");
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(stream.readAllBytes()));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is required by every Java runtime", impossible);
+        }
+    }
+
+    /** Where the one-time administrator setup code is written on first run. */
+    public Path setupCodeFile() {
+        return directory.resolve("keys").resolve("admin-setup.key");
+    }
+
+    /**
+     * First-run setup, allowed only with the one-time code from setupCodeFile().
+     * The code file is deleted once the administrator exists.
+     * The caller clears all three arrays.
+     */
+    public void initializeFirstAdministrator(String username, char[] password, char[] setupCode)
+            throws IOException, SQLException {
+        requireOpen();
+        Objects.requireNonNull(setupCode, "setupCode");
+        Path codeFile = setupCodeFile();
+        char[] expected = DatabaseKeyStore.loadExisting(codeFile);
+        try {
+            if (!sameCode(expected, setupCode)) {
+                throw new IllegalArgumentException("Invalid administrator setup code");
+            }
+            administrators.initializeFirstAdministrator(username, password);
+        } finally {
+            Arrays.fill(expected, '\0');
+        }
+        Files.deleteIfExists(codeFile);
+    }
+
+    /** Constant-time comparison; surrounding spaces from copy and paste are ignored. */
+    private static boolean sameCode(char[] expected, char[] given) {
+        int start = 0;
+        int end = given.length;
+        while (start < end && Character.isWhitespace(given[start])) start++;
+        while (end > start && Character.isWhitespace(given[end - 1])) end--;
+        int difference = expected.length ^ (end - start);
+        for (int i = 0; i < expected.length; i++) {
+            char other = start + i < end ? given[start + i] : 0;
+            difference |= expected[i] ^ other;
+        }
+        return difference == 0;
     }
 
     public Path directory() {

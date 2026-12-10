@@ -135,6 +135,16 @@ public final class KoalaDatabase implements AutoCloseable {
                             CHECK (correct_index BETWEEN 0 AND 3)
                     )
                     """);
+
+            // Which questions of the bundled bank this database already received.
+            // question_id stays after an administrator deletes the question,
+            // so a deleted seed question is never added again.
+            statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS seed_questions (
+                        seed_id INTEGER PRIMARY KEY,
+                        question_id INTEGER
+                    )
+                    """);
         }
     }
 

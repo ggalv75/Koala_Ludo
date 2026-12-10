@@ -6,9 +6,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Persists questions and their answer keys.
@@ -19,6 +21,9 @@ import java.util.Optional;
 public final class DatabaseQuestionRepository {
 
     private static final String IMPORT_MARKER = "questions-seed-v1";
+
+    /** SHA-256 of the bundled questions.json that was last applied. */
+    private static final String SEED_FINGERPRINT = "questions-seed-fingerprint";
 
     private static final String FIELDS =
             "topic, question_text, question_level, "
@@ -140,6 +145,11 @@ public final class DatabaseQuestionRepository {
                     }
                 }
 
+                // The first import keeps seed ids, so each seed id maps to itself.
+                for (Question question : source) {
+                    recordSeed(connection, question.id(), question.id());
+                }
+
                 try (PreparedStatement marker =
                              connection.prepareStatement(
                                      "INSERT INTO app_metadata "
@@ -165,6 +175,211 @@ public final class DatabaseQuestionRepository {
 
                 throw error;
             }
+        }
+    }
+
+    /**
+     * True when the bundled bank differs from the one this database
+     * last received. Reads no answers, so the seed key is not needed.
+     */
+    synchronized boolean seedUpdateNeeded(String fingerprint)
+            throws SQLException {
+
+        Objects.requireNonNull(fingerprint, "fingerprint");
+
+        try (Connection connection = database.openConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT entry_value FROM app_metadata "
+                             + "WHERE entry_name = ?")) {
+
+            query.setString(1, SEED_FINGERPRINT);
+
+            try (ResultSet rows = query.executeQuery()) {
+                return !rows.next()
+                        || !fingerprint.equals(rows.getString(1));
+            }
+        }
+    }
+
+    /**
+     * Adds seed questions this database has not received yet.
+     *
+     * Never updates or deletes an existing row: after the first import
+     * the questions belong to the administrator. A seed question the
+     * administrator deleted is not added again. New questions get ids
+     * from the database, so they never collide with questions the
+     * administrator added.
+     *
+     * Everything commits together. Returns the number of added questions.
+     * fingerprint may be null (tests with an explicit seed).
+     */
+    public synchronized int applySeedUpdates(
+            QuestionRepository seed, String fingerprint)
+            throws SQLException {
+
+        Objects.requireNonNull(seed, "seed");
+
+        try (Connection connection = database.openConnection()) {
+            if (!imported(connection)) {
+                throw new IllegalStateException(
+                        "Run importOnce before applying seed updates");
+            }
+
+            connection.setAutoCommit(false);
+
+            try {
+                backfillLegacyImport(connection);
+
+                Set<Integer> applied = appliedSeedIds(connection);
+                int added = 0;
+
+                try (PreparedStatement insert =
+                             connection.prepareStatement(
+                                     "INSERT INTO questions ("
+                                             + FIELDS
+                                             + ") VALUES "
+                                             + "(?, ?, ?, ?, ?, ?, ?, ?)",
+                                     Statement.RETURN_GENERATED_KEYS)) {
+
+                    for (Question question : seed.findAll()) {
+                        if (applied.contains(question.id())) {
+                            continue;
+                        }
+
+                        bind(insert, new QuestionDraft(
+                                question.topic(),
+                                question.text(),
+                                question.options(),
+                                question.level(),
+                                correctIndex(seed, question.id())), 1);
+
+                        insert.executeUpdate();
+
+                        try (ResultSet keys = insert.getGeneratedKeys()) {
+                            if (!keys.next()) {
+                                throw new SQLException(
+                                        "Database did not return a question id");
+                            }
+
+                            recordSeed(connection,
+                                    question.id(), keys.getInt(1));
+                        }
+
+                        added++;
+                    }
+                }
+
+                if (fingerprint != null) {
+                    try (PreparedStatement marker =
+                                 connection.prepareStatement(
+                                         "MERGE INTO app_metadata "
+                                                 + "(entry_name, entry_value) "
+                                                 + "KEY (entry_name) "
+                                                 + "VALUES (?, ?)")) {
+
+                        marker.setString(1, SEED_FINGERPRINT);
+                        marker.setString(2, fingerprint);
+                        marker.executeUpdate();
+                    }
+                }
+
+                connection.commit();
+                return added;
+
+            } catch (SQLException | RuntimeException error) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailure) {
+                    error.addSuppressed(rollbackFailure);
+                }
+
+                throw error;
+            }
+        }
+    }
+
+    /**
+     * Databases created before seed_questions existed hold the
+     * questions-seed-v1 marker only. That import kept the seed ids
+     * 1..N (N is stored in the marker), so those ids count as applied,
+     * including any the administrator deleted since.
+     */
+    private static void backfillLegacyImport(Connection connection)
+            throws SQLException {
+
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery(
+                     "SELECT COUNT(*) FROM seed_questions")) {
+
+            rows.next();
+
+            if (rows.getInt(1) > 0) {
+                return;
+            }
+        }
+
+        int legacyCount;
+
+        try (PreparedStatement query = connection.prepareStatement(
+                "SELECT entry_value FROM app_metadata "
+                        + "WHERE entry_name = ?")) {
+
+            query.setString(1, IMPORT_MARKER);
+
+            try (ResultSet rows = query.executeQuery()) {
+                rows.next();
+                legacyCount = Integer.parseInt(rows.getString(1));
+            }
+        }
+
+        try (PreparedStatement exists = connection.prepareStatement(
+                "SELECT 1 FROM questions WHERE id = ?")) {
+
+            for (int seedId = 1; seedId <= legacyCount; seedId++) {
+                exists.setInt(1, seedId);
+
+                try (ResultSet rows = exists.executeQuery()) {
+                    recordSeed(connection, seedId,
+                            rows.next() ? seedId : null);
+                }
+            }
+        }
+    }
+
+    private static Set<Integer> appliedSeedIds(Connection connection)
+            throws SQLException {
+
+        Set<Integer> ids = new HashSet<>();
+
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery(
+                     "SELECT seed_id FROM seed_questions")) {
+
+            while (rows.next()) {
+                ids.add(rows.getInt(1));
+            }
+        }
+
+        return ids;
+    }
+
+    private static void recordSeed(
+            Connection connection, int seedId, Integer questionId)
+            throws SQLException {
+
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO seed_questions (seed_id, question_id) "
+                        + "VALUES (?, ?)")) {
+
+            insert.setInt(1, seedId);
+
+            if (questionId == null) {
+                insert.setNull(2, java.sql.Types.INTEGER);
+            } else {
+                insert.setInt(2, questionId);
+            }
+
+            insert.executeUpdate();
         }
     }
 

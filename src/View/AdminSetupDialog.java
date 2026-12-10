@@ -11,8 +11,8 @@ public final class AdminSetupDialog extends JDialog {
 
     @FunctionalInterface
     public interface SetupAction {
-        /** The password array is temporary and is cleared immediately after this call. */
-        void create(String username, char[] password) throws Exception;
+        /** The password and code arrays are temporary and are cleared immediately after this call. */
+        void create(String username, char[] password, char[] setupCode) throws Exception;
     }
 
     private final SetupAction action;
@@ -20,12 +20,15 @@ public final class AdminSetupDialog extends JDialog {
     private final JTextField username = Theme.textField();
     private final JPasswordField password = new JPasswordField(20);
     private final JPasswordField confirmation = new JPasswordField(20);
+    private final JPasswordField setupCode = new JPasswordField(20);
+    private final String codeLocation;
     private final JLabel error = Theme.label(" ", 13, false);
     private boolean created;
 
-    AdminSetupDialog(Window owner, int minimumPasswordLength, SetupAction action) {
+    AdminSetupDialog(Window owner, int minimumPasswordLength, String codeLocation, SetupAction action) {
         super(owner, "הגדרת מנהל ראשוני", ModalityType.APPLICATION_MODAL);
         this.action = Objects.requireNonNull(action, "action");
+        this.codeLocation = Objects.requireNonNull(codeLocation, "codeLocation");
         if (minimumPasswordLength < 1) throw new IllegalArgumentException("Invalid password length");
         this.minimumPasswordLength = minimumPasswordLength;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -36,10 +39,11 @@ public final class AdminSetupDialog extends JDialog {
         setLocationRelativeTo(owner);
     }
 
-    public static boolean show(Component parent, int minimumPasswordLength, SetupAction action) {
+    public static boolean show(Component parent, int minimumPasswordLength, String codeLocation,
+                               SetupAction action) {
         Window owner = parent instanceof Window window ? window
                 : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
-        AdminSetupDialog dialog = new AdminSetupDialog(owner, minimumPasswordLength, action);
+        AdminSetupDialog dialog = new AdminSetupDialog(owner, minimumPasswordLength, codeLocation, action);
         dialog.setVisible(true);
         return dialog.created;
     }
@@ -55,6 +59,8 @@ public final class AdminSetupDialog extends JDialog {
         username.setName("admin-setup-username");
         password.setName("admin-setup-password");
         confirmation.setName("admin-setup-confirmation");
+        setupCode.setName("admin-setup-code");
+        setupCode.setFont(Theme.font(15, false));
         error.setName("admin-setup-error");
         error.setForeground(Theme.KOALA_ERROR);
         password.setFont(Theme.font(15, false));
@@ -67,6 +73,9 @@ public final class AdminSetupDialog extends JDialog {
         fields.add(password);
         fields.add(Theme.label("אימות סיסמה", 14, true));
         fields.add(confirmation);
+        fields.add(Theme.label("קוד הגדרה חד-פעמי", 14, true));
+        fields.add(setupCode);
+        fields.add(Theme.label("את הקוד מעתיקים מהשורה השנייה בקובץ: " + codeLocation, 12, false));
         fields.add(Theme.label("הסיסמה צריכה להכיל לפחות "
                 + minimumPasswordLength + " תווים.", 13, false));
         fields.add(error);
@@ -90,6 +99,7 @@ public final class AdminSetupDialog extends JDialog {
         if (created) return;
         char[] secret = password.getPassword();
         char[] repeated = confirmation.getPassword();
+        char[] code = setupCode.getPassword();
         try {
             String user = username.getText().strip();
             if (user.isEmpty() || user.length() > 100) {
@@ -107,7 +117,11 @@ public final class AdminSetupDialog extends JDialog {
                 error.setText("הסיסמאות אינן תואמות.");
                 return;
             }
-            action.create(user, secret);
+            if (code.length == 0) {
+                error.setText("יש להזין את קוד ההגדרה.");
+                return;
+            }
+            action.create(user, secret, code);
             created = true;
             dispose();
         } catch (Exception problem) {
@@ -115,8 +129,10 @@ public final class AdminSetupDialog extends JDialog {
         } finally {
             Arrays.fill(secret, '\0');
             Arrays.fill(repeated, '\0');
+            Arrays.fill(code, '\0');
             password.setText("");
             confirmation.setText("");
+            setupCode.setText("");
         }
     }
 
@@ -124,13 +140,19 @@ public final class AdminSetupDialog extends JDialog {
     public void dispose() {
         password.setText("");
         confirmation.setText("");
+        setupCode.setText("");
         super.dispose();
     }
 
     void fill(String user, String secret, String repeated) {
+        fill(user, secret, repeated, "test-setup-code");
+    }
+
+    void fill(String user, String secret, String repeated, String code) {
         username.setText(user);
         password.setText(secret);
         confirmation.setText(repeated);
+        setupCode.setText(code);
     }
 
     boolean wasCreated() { return created; }

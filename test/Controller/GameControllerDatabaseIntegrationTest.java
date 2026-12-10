@@ -172,6 +172,8 @@ class GameControllerDatabaseIntegrationTest {
                             named(dialog, JTextField.class, "admin-setup-username").setText("dor-admin");
                             named(dialog, JPasswordField.class, "admin-setup-password").setText(PASSWORD);
                             named(dialog, JPasswordField.class, "admin-setup-confirmation").setText(PASSWORD);
+                            named(dialog, JPasswordField.class, "admin-setup-code")
+                                    .setText(java.nio.file.Files.readAllLines(data.setupCodeFile()).get(1));
                             named(dialog, AbstractButton.class, "admin-setup-submit").doClick(0);
                         }
                     } else if (dialog instanceof AdminLoginDialog) {

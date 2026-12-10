@@ -25,7 +25,7 @@ class AdminSetupDialogTest {
     @Test void validInputCreatesAccountAndClearsTemporaryPassword() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             List<char[]> seen = new ArrayList<>();
-            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, (username, password) -> {
+            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, "admin-setup.key", (username, password, code) -> {
                 assertEquals("dor-admin", username);
                 assertEquals(PASSWORD, new String(password));
                 seen.add(password);
@@ -43,7 +43,7 @@ class AdminSetupDialogTest {
     @Test void mismatchDoesNotCallTheModel() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             AtomicInteger calls = new AtomicInteger();
-            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, (user, pass) -> calls.incrementAndGet());
+            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, "admin-setup.key", (user, pass, code) -> calls.incrementAndGet());
             dialog.fill("dor-admin", PASSWORD, "A-Different-Password-27!");
             dialog.submit();
             assertEquals(0, calls.get());
@@ -55,7 +55,7 @@ class AdminSetupDialogTest {
 
     @Test void blankUsernameIsRejected() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, (user, pass) -> fail("Unexpected setup"));
+            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, "admin-setup.key", (user, pass, code) -> fail("Unexpected setup"));
             dialog.fill("   ", PASSWORD, PASSWORD);
             dialog.submit();
             assertFalse(dialog.wasCreated());
@@ -65,7 +65,7 @@ class AdminSetupDialogTest {
 
     @Test void shortPasswordIsRejected() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, (user, pass) -> fail("Unexpected setup"));
+            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, "admin-setup.key", (user, pass, code) -> fail("Unexpected setup"));
             dialog.fill("dor-admin", "short", "short");
             dialog.submit();
             assertFalse(dialog.wasCreated());
@@ -75,7 +75,7 @@ class AdminSetupDialogTest {
 
     @Test void whitespaceOnlyPasswordIsRejected() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, (user, pass) -> fail("Unexpected setup"));
+            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, "admin-setup.key", (user, pass, code) -> fail("Unexpected setup"));
             dialog.fill("dor-admin", " ".repeat(12), " ".repeat(12));
             dialog.submit();
             assertFalse(dialog.wasCreated());
@@ -86,7 +86,7 @@ class AdminSetupDialogTest {
     @Test void storageFailureShowsGenericErrorAndDoesNotCompleteSetup() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             List<char[]> seen = new ArrayList<>();
-            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, (user, pass) -> {
+            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, "admin-setup.key", (user, pass, code) -> {
                 seen.add(pass);
                 throw new IllegalStateException("Internal database details");
             });
@@ -101,7 +101,7 @@ class AdminSetupDialogTest {
 
     @Test void closingWithoutSubmissionDoesNotCreateAccountAndClearsFields() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, (user, pass) -> fail("Unexpected setup"));
+            AdminSetupDialog dialog = new AdminSetupDialog(null, 12, "admin-setup.key", (user, pass, code) -> fail("Unexpected setup"));
             dialog.fill("dor-admin", PASSWORD, PASSWORD);
             dialog.dispose();
             assertFalse(dialog.wasCreated());

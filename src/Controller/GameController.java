@@ -114,7 +114,8 @@ public final class GameController {
 				if (applicationData.administrators().needsInitialSetup()
 						&& !AdminSetupDialog.show(window.component(),
 								DatabaseAdminCredentialStore.MIN_PASSWORD_LENGTH,
-								applicationData.administrators()::initializeFirstAdministrator)) {
+								applicationData.setupCodeFile().toString(),
+								applicationData::initializeFirstAdministrator)) {
 					return;
 				}
 			}
