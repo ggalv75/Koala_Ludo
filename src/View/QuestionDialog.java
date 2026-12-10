@@ -11,6 +11,11 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Objects;
+import javax.swing.table.DefaultTableModel;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
 
 /** A responsive, scroll-free Hebrew question dialog and short answer feedback for Ludo Koala. */
 public final class QuestionDialog extends JDialog {
@@ -493,6 +498,365 @@ public final class QuestionDialog extends JDialog {
             g.drawRoundRect(6, 6, getWidth() - 16, getHeight() - 20, 25, 25);
             g.dispose();
             super.paintComponent(graphics);
+        }
+    }
+
+    // Iteration 3: admin-only UI. Existing player dialog logic is unchanged.
+    /**
+     * Administrator question-management UI (FR-55–FR-59).
+     * The caller must authenticate the administrator before constructing this view.
+     * The injected gateway is responsible for authorization, business validation and
+     * persistence on every operation. No gameplay repository or database is modified here.
+     */
+    public static final class QuestionManagementView extends JPanel {
+        /** Form data exchanged with the admin-only service; correctIndex is zero-based. */
+        public record QuestionDraft(String topic, String text, List<String> options,
+                                    QuestionLevel level, int correctIndex) {
+            public QuestionDraft {
+                options = List.copyOf(options);
+            }
+        }
+
+        /** Administrative projection: never use this type in the player-facing question UI. */
+        public record AdminQuestion(int id, QuestionDraft draft) { }
+
+        /** Proposed integration contract. An adapter can delegate to the team's admin service. */
+        public interface Gateway {
+            List<AdminQuestion> getAllQuestions() throws Exception;
+            void addQuestion(QuestionDraft draft) throws Exception;
+            void updateQuestion(int id, QuestionDraft draft) throws Exception;
+            void deleteQuestion(int id) throws Exception;
+        }
+
+        private enum Mode { VIEW, ADD, EDIT }
+        private final Gateway gateway;
+        private final BooleanSupplier confirmDelete;
+        private final List<AdminQuestion> rows = new ArrayList<>();
+        private final DefaultTableModel model = new DefaultTableModel(
+                new String[]{"מזהה", "נושא", "שאלה", "רמת קושי", "תשובה נכונה"}, 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+            @Override public Class<?> getColumnClass(int column) {
+                return column == 0 ? Integer.class : String.class;
+            }
+        };
+        private final JTable table = new JTable(model);
+        private final JTextField topic = new JTextField();
+        private final JTextArea question = new JTextArea(3, 24);
+        private final JTextField[] options = {
+            new JTextField(), new JTextField(), new JTextField(), new JTextField()
+        };
+        private final JComboBox<QuestionLevel> level = new JComboBox<>(QuestionLevel.values());
+        private final JComboBox<String> correct = new JComboBox<>(
+                new String[]{"תשובה 1", "תשובה 2", "תשובה 3", "תשובה 4"});
+        private final JLabel status = new JLabel(" ");
+        private final JLabel editorTitle = new JLabel("פרטי השאלה");
+        private final JButton add = button("הוספה", true);
+        private final JButton edit = button("עריכה", false);
+        private final JButton delete = button("מחיקה", false);
+        private final JButton refresh = button("רענון", false);
+        private final JButton save = button("שמירה", true);
+        private final JButton cancel = button("ביטול", false);
+        private final JButton back = button("חזרה", false);
+        private Mode mode = Mode.VIEW;
+        private Integer editingId;
+        private boolean reloading;
+
+        /** Construct on the Swing event-dispatch thread, after successful administrator login. */
+        public QuestionManagementView(Gateway gateway, Runnable onBack) {
+            this(gateway, onBack, null);
+        }
+
+        /** Test seam for confirmation without displaying a modal dialog. */
+        QuestionManagementView(Gateway gateway, Runnable onBack, BooleanSupplier confirmation) {
+            this.gateway = Objects.requireNonNull(gateway);
+            Objects.requireNonNull(onBack);
+            this.confirmDelete = confirmation != null ? confirmation :
+                    () -> Dialogs.confirm(this, "מחיקת שאלה", "האם למחוק את השאלה שנבחרה?");
+            setLayout(new BorderLayout(12, 12));
+            setBorder(new EmptyBorder(18, 20, 18, 20));
+            setBackground(Theme.KOALA_BACKGROUND);
+            JLabel title = new JLabel("ניהול מאגר שאלות");
+            title.setFont(Theme.font(25, true));
+            title.setForeground(Theme.KOALA_PRIMARY_DARK);
+            JPanel header = transparent(new BorderLayout(8, 8));
+            header.add(title, BorderLayout.NORTH);
+            JPanel toolbar = transparent(new FlowLayout(FlowLayout.LEADING, 8, 0));
+            for (JButton b : new JButton[]{add, edit, delete, refresh, back}) toolbar.add(b);
+            header.add(toolbar, BorderLayout.SOUTH);
+            add(header, BorderLayout.NORTH);
+
+            table.setName("questionsTable");
+            table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            table.setRowHeight(32);
+            table.setFont(Theme.font(14, false));
+            table.getTableHeader().setFont(Theme.font(14, true));
+            table.getTableHeader().setReorderingAllowed(false);
+            table.setSelectionBackground(Theme.KOALA_BORDER);
+            table.getColumnModel().getColumn(0).setPreferredWidth(45);
+            table.getColumnModel().getColumn(2).setPreferredWidth(240);
+            JScrollPane listPane = new JScrollPane(table);
+            listPane.setPreferredSize(new Dimension(600, 210));
+            JPanel content = transparent(new BorderLayout(10, 10));
+            content.add(listPane, BorderLayout.CENTER);
+            content.add(new JScrollPane(buildEditor()), BorderLayout.SOUTH);
+            add(content, BorderLayout.CENTER);
+            status.setFont(Theme.font(14, true));
+            add(status, BorderLayout.SOUTH);
+            applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+
+            table.getSelectionModel().addListSelectionListener(e -> {
+                if (!e.getValueIsAdjusting() && !reloading && mode == Mode.VIEW) showSelection();
+            });
+            add.addActionListener(e -> startAdd());
+            edit.addActionListener(e -> startEdit());
+            delete.addActionListener(e -> removeSelected());
+            refresh.addActionListener(e -> reload(selectedId()));
+            save.addActionListener(e -> saveForm());
+            cancel.addActionListener(e -> { setMode(Mode.VIEW); showSelection(); message("העריכה בוטלה.", false); });
+            back.addActionListener(e -> onBack.run());
+            reload(null);
+        }
+
+        private JPanel buildEditor() {
+            JPanel panel = new JPanel(new BorderLayout(8, 8));
+            panel.setBackground(Color.WHITE);
+            panel.setBorder(new EmptyBorder(12, 12, 12, 12));
+            editorTitle.setFont(Theme.font(17, true));
+            editorTitle.setForeground(Theme.KOALA_PRIMARY_DARK);
+            panel.add(editorTitle, BorderLayout.NORTH);
+            JPanel fields = transparent(new GridBagLayout());
+            question.setLineWrap(true);
+            question.setWrapStyleWord(true);
+            topic.setName("topic");
+            question.setName("question");
+            level.setName("level");
+            correct.setName("correct");
+            formRow(fields, 0, "נושא", topic);
+            formRow(fields, 1, "נוסח השאלה", new JScrollPane(question));
+            for (int i = 0; i < options.length; i++) {
+                options[i].setName("option" + i);
+                formRow(fields, i + 2, "תשובה " + (i + 1), options[i]);
+            }
+            level.setRenderer(new DefaultListCellRenderer() {
+                @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                        int index, boolean selected, boolean focus) {
+                    return super.getListCellRendererComponent(list,
+                            value instanceof QuestionLevel q ? levelLabel(q) : "", index, selected, focus);
+                }
+            });
+            formRow(fields, 6, "רמת קושי", level);
+            formRow(fields, 7, "תשובה נכונה", correct);
+            panel.add(fields, BorderLayout.CENTER);
+            JPanel actions = transparent(new FlowLayout(FlowLayout.LEADING));
+            actions.add(save);
+            actions.add(cancel);
+            panel.add(actions, BorderLayout.SOUTH);
+            return panel;
+        }
+
+        private static void formRow(JPanel panel, int row, String label, JComponent field) {
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridy = row;
+            c.gridx = 0;
+            c.insets = new Insets(3, 5, 3, 5);
+            c.anchor = GridBagConstraints.LINE_START;
+            JLabel caption = new JLabel(label);
+            caption.setFont(Theme.font(14, false));
+            caption.setLabelFor(field);
+            panel.add(caption, c);
+            c.gridx = 1;
+            c.weightx = 1;
+            c.fill = GridBagConstraints.HORIZONTAL;
+            field.setFont(Theme.font(14, false));
+            panel.add(field, c);
+        }
+
+        private static JPanel transparent(LayoutManager layout) {
+            JPanel panel = new JPanel(layout);
+            panel.setOpaque(false);
+            return panel;
+        }
+
+        private static JButton button(String text, boolean primary) {
+            JButton button = new JButton(text);
+            button.setFont(Theme.font(14, true));
+            button.setForeground(primary ? Color.WHITE : Theme.KOALA_TEXT);
+            button.setBackground(primary ? Theme.KOALA_PRIMARY : Color.WHITE);
+            button.setFocusPainted(false);
+            return button;
+        }
+
+        private static String levelLabel(QuestionLevel value) {
+            return switch (value) { case EASY -> "קלה"; case MEDIUM -> "בינונית"; case HARD -> "קשה"; };
+        }
+
+        private Integer selectedId() {
+            int index = table.getSelectedRow();
+            return index < 0 ? null : rows.get(table.convertRowIndexToModel(index)).id();
+        }
+
+        private AdminQuestion selectedQuestion() {
+            int index = table.getSelectedRow();
+            return index < 0 ? null : rows.get(table.convertRowIndexToModel(index));
+        }
+
+        private boolean reload(Integer selectedId) {
+            try {
+                List<AdminQuestion> latest = List.copyOf(gateway.getAllQuestions());
+                reloading = true;
+                table.clearSelection();
+                model.setRowCount(0);
+                rows.clear();
+                rows.addAll(latest);
+                for (AdminQuestion q : rows) {
+                    QuestionDraft d = q.draft();
+                    model.addRow(new Object[]{q.id(), d.topic(), d.text(), levelLabel(d.level()),
+                            d.options().get(d.correctIndex())});
+                }
+                if (!rows.isEmpty()) {
+                    int index = 0;
+                    for (int i = 0; i < rows.size(); i++)
+                        if (Objects.equals(rows.get(i).id(), selectedId)) index = i;
+                    int visible = table.convertRowIndexToView(index);
+                    table.setRowSelectionInterval(visible, visible);
+                }
+                message("נטענו " + rows.size() + " שאלות.", false);
+                return true;
+            } catch (Exception ex) {
+                // Clear administrative data on a failed refresh (including access denial).
+                reloading = true;
+                table.clearSelection();
+                model.setRowCount(0);
+                rows.clear();
+                message("לא ניתן לטעון את השאלות. יש לבדוק הרשאה או לנסות שוב.", true);
+                return false;
+            } finally {
+                reloading = false;
+                setMode(Mode.VIEW);
+                showSelection();
+            }
+        }
+
+        private void setMode(Mode next) {
+            mode = next;
+            boolean editing = mode != Mode.VIEW;
+            if (!editing) editingId = null;
+            editorTitle.setText(switch (mode) {
+                case VIEW -> "פרטי השאלה";
+                case ADD -> "הוספת שאלה";
+                case EDIT -> "עריכת שאלה";
+            });
+            topic.setEditable(editing);
+            question.setEditable(editing);
+            for (JTextField field : options) field.setEditable(editing);
+            level.setEnabled(editing);
+            correct.setEnabled(editing);
+            save.setEnabled(editing);
+            cancel.setEnabled(editing);
+            table.setEnabled(!editing);
+            add.setEnabled(!editing);
+            refresh.setEnabled(!editing);
+            back.setEnabled(!editing);
+            edit.setEnabled(!editing && selectedId() != null);
+            delete.setEnabled(!editing && selectedId() != null);
+        }
+
+        private void showSelection() {
+            AdminQuestion selected = selectedQuestion();
+            if (selected == null) clearForm();
+            else fillForm(selected.draft());
+            setMode(Mode.VIEW);
+        }
+
+        private void clearForm() {
+            topic.setText("");
+            question.setText("");
+            for (JTextField field : options) field.setText("");
+            level.setSelectedIndex(-1);
+            correct.setSelectedIndex(-1);
+        }
+
+        private void fillForm(QuestionDraft d) {
+            topic.setText(d.topic());
+            question.setText(d.text());
+            for (int i = 0; i < options.length; i++) options[i].setText(d.options().get(i));
+            level.setSelectedItem(d.level());
+            correct.setSelectedIndex(d.correctIndex());
+        }
+
+        private void startAdd() {
+            clearForm();
+            editingId = null;
+            setMode(Mode.ADD);
+            message("יש למלא את פרטי השאלה החדשה.", false);
+        }
+
+        private void startEdit() {
+            AdminQuestion selected = selectedQuestion();
+            if (selected == null) return;
+            editingId = selected.id();
+            fillForm(selected.draft());
+            setMode(Mode.EDIT);
+            message("ניתן לערוך את פרטי השאלה.", false);
+        }
+
+        private void saveForm() {
+            if (mode == Mode.VIEW) return;
+            List<String> answers = new ArrayList<>();
+            for (JTextField field : options) answers.add(field.getText().strip());
+            String t = topic.getText().strip();
+            String q = question.getText().strip();
+            QuestionLevel difficulty = (QuestionLevel) level.getSelectedItem();
+            int index = correct.getSelectedIndex();
+            String error = QuestionManagementValidator.validate(t, q, answers, difficulty, index);
+            if (!error.isEmpty()) { message(error, true); return; }
+            QuestionDraft draft = new QuestionDraft(t, q, answers, difficulty, index);
+            try {
+                Integer id = editingId;
+                if (mode == Mode.ADD) gateway.addQuestion(draft);
+                else gateway.updateQuestion(id, draft);
+                if (reload(id)) message("השאלה נשמרה בהצלחה.", false);
+                else message("השאלה נשמרה, אך רשימת השאלות לא נטענה.", true);
+            } catch (Exception ex) {
+                // Do not expose database details or credentials through the UI.
+                message("לא ניתן לשמור את השאלה. יש לבדוק הרשאה או נתונים.", true);
+            }
+        }
+
+        private void removeSelected() {
+            Integer id = selectedId();
+            if (id == null || !confirmDelete.getAsBoolean()) return;
+            try {
+                gateway.deleteQuestion(id);
+                if (reload(null)) message("השאלה נמחקה בהצלחה.", false);
+                else message("השאלה נמחקה, אך רשימת השאלות לא נטענה.", true);
+            } catch (Exception ex) {
+                message("לא ניתן למחוק את השאלה. יש לבדוק הרשאה או לנסות שוב.", true);
+            }
+        }
+
+        private void message(String text, boolean error) {
+            status.setForeground(error ? Theme.KOALA_ERROR : Theme.KOALA_PRIMARY_DARK);
+            status.setText(text);
+        }
+    }
+
+    /** Client-side validation for the question management form (FR-59). */
+    public static final class QuestionManagementValidator {
+        private QuestionManagementValidator() { }
+
+        /** Returns an error message for invalid input, or an empty string for valid input. */
+        public static String validate(String topic, String text, List<String> options,
+                                      QuestionLevel level, int correctIndex) {
+            if (topic == null || topic.isBlank()) return "יש להזין נושא.";
+            if (text == null || text.isBlank()) return "יש להזין נוסח שאלה.";
+            if (options == null || options.size() != 4) return "נדרשות ארבע תשובות.";
+            for (String option : options) {
+                if (option == null || option.isBlank()) return "יש למלא את כל ארבע התשובות.";
+            }
+            if (level == null) return "יש לבחור רמת קושי.";
+            if (correctIndex < 0 || correctIndex >= 4) return "יש לבחור תשובה נכונה אחת.";
+            return "";
         }
     }
 }
