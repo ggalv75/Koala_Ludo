@@ -45,7 +45,7 @@
 | FR-53 – קובץ חסר, פגום או שאי אפשר לכתוב אליו | הודעה למשתמש, שורות פגומות מדולגות, המשחק ממשיך |
 | FR-54, NFR-03 – כניסת מנהל לפני ניהול השאלות | `AdminLoginDialog`, הממשק `AdminAuthenticator` |
 
-- הקובץ `game_history.csv` נוצר בתיקייה של `LudoKoala.jar` (או בתיקיית הפרויקט כשמריצים מ-Eclipse), עם שורת הכותרות `gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration`. הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
+- הקובץ `game_history.csv` נוצר בתיקייה של `LudoKoala.jar` (או בתיקיית הפרויקט כשמריצים מ-Eclipse), עם שורת הכותרות `gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration - HH:MM:SS` (כמו ב-FR-51). קובץ ישן עם הכותרות הקצרות עדיין נקרא. רשומה עם תאריך שלא קיים (למשל 31/02) נחשבת פגומה ולא מוצגת (FR-53). הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
 - חלון הכניסה מסתיר את הסיסמה, מוחק אותה מהזיכרון אחרי הבדיקה, לא מגלה אם שם המשתמש או הסיסמה שגויים, ונחסם אחרי 3 ניסיונות. הבדיקה עצמה נעשית במחלקה שמממשת `AdminAuthenticator` (שמירת הפרטים המוצפנים, NFR-04).
 - בדיקות: `GameHistoryRepositoryTest` (14 בדיקות יחידה), `HistoryViewTest`, `AdminLoginDialogTest`, `GameControllerHistoryTest`, `StepCalculationWhiteBoxTest` (WB-05).
 

@@ -30,8 +30,15 @@ public final class GameHistoryRepository {
     /** File name used next to the runnable JAR. */
     public static final String FILE_NAME = "game_history.csv";
 
-    /** FR-51: the header row of the course schema, exactly as published. */
-    public static final List<String> HEADER = List.of("gameID", "difficulty", "timestamp",
+    /**
+     * FR-51: the header row of the course schema, with the field names exactly as the template
+     * writes them, including the value formats in the timestamp and game_duration names.
+     */
+    public static final List<String> HEADER = List.of("gameID", "difficulty", "timestamp(DD/MM/YYYY; HH:MM:SS)",
+            "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name", "game_duration - HH:MM:SS");
+
+    /** Header written by the first iteration 3 build; still read, so older files keep working. */
+    static final List<String> SHORT_HEADER = List.of("gameID", "difficulty", "timestamp",
             "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name", "game_duration");
 
     /** Byte order mark, so Excel opens the Hebrew names in UTF-8. Ignored when reading. */
@@ -207,9 +214,10 @@ public final class GameHistoryRepository {
         return rows;
     }
 
-    /** True when the row is the schema header. */
+    /** True when the row is the schema header (or the short header of older files). */
     private static boolean isHeader(String line) {
-        return splitCsvLine(line).map(fields -> fields.stream().map(String::trim).toList().equals(HEADER))
+        return splitCsvLine(line).map(fields -> fields.stream().map(String::trim).toList())
+                .map(fields -> fields.equals(HEADER) || fields.equals(SHORT_HEADER))
                 .orElse(false);
     }
 

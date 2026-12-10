@@ -2,6 +2,7 @@ package Model;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -14,8 +15,13 @@ import java.util.Objects;
 public record GameHistoryEntry(int gameId, Difficulty difficulty, LocalDateTime endedAt,
                                List<String> placeNames, long durationSeconds) {
 
-    /** FR-51: timestamp format DD/MM/YYYY;HH:MM:SS. */
-    public static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy;HH:mm:ss");
+    /**
+     * FR-51: timestamp format DD/MM/YYYY;HH:MM:SS. STRICT resolving rejects dates that do not
+     * exist, such as 31/02 or 29/02 in a non-leap year, instead of moving them to a valid day
+     * (FR-53: such a row is damaged and is not shown).
+     */
+    public static final DateTimeFormatter TIMESTAMP_FORMAT =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss").withResolverStyle(ResolverStyle.STRICT);
 
     /** Validate the values and always keep exactly four place fields. */
     public GameHistoryEntry {

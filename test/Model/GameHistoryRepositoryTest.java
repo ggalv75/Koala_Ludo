@@ -17,11 +17,16 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Unit tests of {@link GameHistoryRepository} (Exercise 6, section 2c; SRS FR-50 to FR-53).
  * Every test works on its own temporary file, so no test depends on another or on the real history.
- * Test IDs UT-G-01 to UT-G-14 match the table in iteration3_tests_Koala.
+ * Test IDs UT-G-01 to UT-G-16 match the table in iteration3_tests_Koala.
  */
 class GameHistoryRepositoryTest {
 
-    private static final String HEADER_LINE =
+    /** FR-51: the course template header, with the formats inside the timestamp and duration names. */
+    private static final String HEADER_LINE = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),"
+            + "1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration - HH:MM:SS";
+
+    /** Header of files written by the first iteration 3 build. */
+    private static final String SHORT_HEADER_LINE =
             "gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration";
 
     @TempDir
@@ -192,5 +197,35 @@ class GameHistoryRepositoryTest {
         GameHistoryRepository broken = new GameHistoryRepository(blocker.resolve("history.csv"));
 
         assertThrows(IOException.class, () -> broken.save(twoPlayers()));
+    }
+
+    @Test
+    void ut15_rowsWithDatesThatDoNotExistAreSkipped() throws IOException {
+        Files.writeString(file, HEADER_LINE + "\n"
+                + "1,easy,29/02/2028;10:00:00,A,B,,,00:10:00\n"       // valid: 2028 is a leap year
+                + "2,easy,31/02/2026;10:00:00,A,B,,,00:10:00\n"       // February has no 31st
+                + "3,easy,29/02/2026;10:00:00,A,B,,,00:10:00\n"       // 2026 is not a leap year
+                + "4,easy,31/04/2026;10:00:00,A,B,,,00:10:00\n"       // April has 30 days
+                + "5,easy,01/13/2026;10:00:00,A,B,,,00:10:00\n"       // no 13th month
+                + "6,easy,00/12/2026;10:00:00,A,B,,,00:10:00\n"       // no day 0
+                + "7,easy,01/12/2026;24:00:00,A,B,,,00:10:00\n"       // hour must be 00-23
+                + "8,easy,01/12/2026;10:60:00,A,B,,,00:10:00\n", StandardCharsets.UTF_8); // minute 00-59
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertEquals(List.of(1), loaded.entries().stream().map(GameHistoryEntry::gameId).toList());
+        assertEquals(LocalDateTime.of(2028, 2, 29, 10, 0), loaded.entries().get(0).endedAt());
+        assertEquals(7, loaded.skippedRows());
+    }
+
+    @Test
+    void ut16_fileWithOlderShortHeaderIsStillRead() throws IOException {
+        Files.writeString(file, SHORT_HEADER_LINE + "\n1,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n",
+                StandardCharsets.UTF_8);
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+        assertEquals(1, loaded.entries().size());
+        assertEquals(0, loaded.skippedRows());
+        assertEquals(2, repository.save(twoPlayers()).gameId());
     }
 }
