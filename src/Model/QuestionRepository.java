@@ -42,7 +42,7 @@ public final class QuestionRepository {
     public static QuestionRepository fromResources(Random random) throws IOException {
         try (InputStream stream = QuestionRepository.class.getResourceAsStream(RESOURCE)) {
             if (stream == null) throw new IOException("Missing classpath resource: " + RESOURCE);
-            return fromEncryptedBytes(stream.readAllBytes(), random);
+            return read(stream.readAllBytes(), random, true);
         }
     }
 

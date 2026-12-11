@@ -88,15 +88,17 @@ public final class ApplicationData implements AutoCloseable {
      * never received are added; edits and deletions are kept. Without the
      * seed key the game keeps the current bank and tries again next launch.
      */
+    /**
+     * Adds only seed questions that this database has not received before.
+     * Existing edits and deletions are preserved.
+     */
     private static void applyNewSeedQuestions(DatabaseQuestionRepository questions,
                                               QuestionRepository seed, String fingerprint)
             throws IOException, SQLException {
-        final QuestionRepository bank;
-        try {
-            bank = seed == null ? QuestionRepository.fromResources() : seed;
-        } catch (QuestionSeedCipher.MissingSeedKeyException missingKey) {
-            return;
-        }
+        QuestionRepository bank = seed == null
+                ? QuestionRepository.fromResources()
+                : seed;
+
         questions.applySeedUpdates(bank, fingerprint);
     }
 

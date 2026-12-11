@@ -2,7 +2,6 @@ package Controller;
 
 import Model.ApplicationData;
 import Model.GameHistoryRepository;
-import Model.QuestionSeedCipher;
 import View.Dialogs;
 import View.GameSounds;
 import View.SoundManager;
@@ -23,13 +22,12 @@ public final class LudoApplication {
             // Database work runs before creating Swing components.
             data = ApplicationData.openDefault();
         } catch (IOException | SQLException | RuntimeException error) {
-            String message = error instanceof QuestionSeedCipher.MissingSeedKeyException
-                    ? "להפעלה הראשונה יש לצרף את הקובץ koala-seed.key לצד קובץ ה־JAR."
-                    : "לא ניתן לפתוח את נתוני המשחק.\n"
-                            + "יש לוודא שקובצי הנתונים ומפתח ההצפנה זמינים.";
+            String message = "לא ניתן לפתוח את נתוני המשחק.\n"
+                    + "יש לוודא שקובצי הנתונים ומפתח בסיס הנתונים זמינים.";
             SwingUtilities.invokeLater(() -> Dialogs.error(null, message));
             return;
         }
+
         SwingUtilities.invokeLater(() -> {
             try {
                 // The cross-platform look keeps colours and Hebrew layout the same on every computer.
@@ -37,6 +35,7 @@ public final class LudoApplication {
             } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ignored) {
                 // The default look and feel is fine as well.
             }
+
             GameSounds sounds = null;
             try {
                 sounds = new SoundManager();

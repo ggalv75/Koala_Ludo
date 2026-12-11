@@ -103,22 +103,28 @@ class QuestionSeedCipherTest {
         byte[] plain = "{\"questions\":[]}".getBytes(StandardCharsets.UTF_8);
         assertThrows(IOException.class, () -> QuestionRepository.fromEncryptedBytes(plain, new Random(1)));
     }
+    @Test
+    void bundledBankLoadsWithoutExternalSeedKey() throws Exception {
+        String previous = System.getProperty(QuestionSeedCipher.KEY_FILE_PROPERTY);
+        Path missingKey = directory.resolve("missing-seed.key");
 
-    @Test void encryptedBankRejectsAnAdditionalPlaintextAnswerField() throws Exception {
-        String json = Files.readString(Path.of("src/questions.json"));
-        assertTrue(json.contains("\"encryptedAnswer\""));
-        String mixed = json.replaceFirst("\"encryptedAnswer\":", "\"correctOptionIndex\": 0, \"encryptedAnswer\":");
-        IOException error = assertThrows(IOException.class, () -> QuestionRepository.fromEncryptedBytes(
-                mixed.getBytes(StandardCharsets.UTF_8), new Random(1)));
-        assertTrue(error.getMessage().contains("Plaintext answer"));
-    }
+        try {
+            System.setProperty(
+                    QuestionSeedCipher.KEY_FILE_PROPERTY,
+                    missingKey.toString());
 
-    @Test void encryptedBankRejectsMetadataTampering() throws Exception {
-        String json = Files.readString(Path.of("src/questions.json"));
-        String changed = json.replaceFirst("\"id\": 1,", "\"id\": 9999,");
-        assertNotEquals(json, changed);
-        IOException error = assertThrows(IOException.class, () -> QuestionRepository.fromEncryptedBytes(
-                changed.getBytes(StandardCharsets.UTF_8), new Random(1)));
-        assertTrue(error.getMessage().contains("authentication failed"));
+            QuestionRepository bank =
+                    QuestionRepository.fromResources(new Random(1));
+
+            assertEquals(36, bank.size());
+        } finally {
+            if (previous == null) {
+                System.clearProperty(QuestionSeedCipher.KEY_FILE_PROPERTY);
+            } else {
+                System.setProperty(QuestionSeedCipher.KEY_FILE_PROPERTY, previous);
+            }
+        }
+
+        assertFalse(Files.exists(missingKey));
     }
 }

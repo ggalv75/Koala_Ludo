@@ -339,33 +339,26 @@ class ApplicationDataIntegrationTest {
     }
 
     @Test
-    void missingFirstRunSeedKeyAllowsRetryWithoutReplacingTheInstallationKey()
-            throws Exception {
-        String previous = System.getProperty(
-                QuestionSeedCipher.KEY_FILE_PROPERTY);
+    void firstRunDoesNotNeedReleaseSeedKey() throws Exception {
+        String previous = System.getProperty(QuestionSeedCipher.KEY_FILE_PROPERTY);
+        Path missingSeedKey = directory.resolve("missing-seed.key");
 
         try {
             System.setProperty(
                     QuestionSeedCipher.KEY_FILE_PROPERTY,
-                    directory.resolve("missing-seed.key").toString());
+                    missingSeedKey.toString());
 
-            assertThrows(
-                    QuestionSeedCipher.MissingSeedKeyException.class,
-                    () -> ApplicationData.open(directory));
+            try (ApplicationData data = ApplicationData.open(directory)) {
+                assertEquals(seed.size(), data.loadQuestionBank().size());
+                assertTrue(data.administrators().needsInitialSetup());
+            }
         } finally {
             restoreSeedKeyProperty(previous);
         }
 
-        Path localKey = directory.resolve("keys/koala-db.key");
-        byte[] beforeRetry = Files.readAllBytes(localKey);
-
-        try (ApplicationData data = ApplicationData.open(directory)) {
-            assertEquals(seed.size(), data.loadQuestionBank().size());
-
-            assertArrayEquals(
-                    beforeRetry,
-                    Files.readAllBytes(localKey));
-        }
+        assertFalse(Files.exists(missingSeedKey));
+        assertTrue(Files.isRegularFile(
+                directory.resolve("keys/koala-db.key")));
     }
 
     private static void restoreSeedKeyProperty(String previous) {
