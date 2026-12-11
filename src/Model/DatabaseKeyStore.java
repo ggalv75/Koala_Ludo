@@ -25,224 +25,232 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Persists a random database key separately from application source
- * and JAR files.
- */
+
+Persists a random database key separately from application source
+
+and JAR files.
+*/
 public final class DatabaseKeyStore {
 
-    private static final String HEADER = "KOALA-DB-KEY-1\n";
-    private static final int KEY_BYTES = 32;
-    private static final SecureRandom RANDOM = new SecureRandom();
+private static final String HEADER = "KOALA-DB-KEY-1\n";
+private static final int KEY_BYTES = 32;
+private static final SecureRandom RANDOM = new SecureRandom();
 
-    private DatabaseKeyStore() {
-    }
+private DatabaseKeyStore() {
+}
 
-    /**
-     * Creates a key only for a new database.
-     * Missing or damaged keys are never silently replaced.
-     * The caller must clear the returned array after use.
-     */
-    public static synchronized char[] loadOrCreate(
-            Path databaseBase, Path keyFile) throws IOException {
+/**
 
-        Path base = Objects.requireNonNull(
-                databaseBase, "databaseBase")
-                .toAbsolutePath().normalize();
+Creates a key only for a new database.
 
-        Path key = Objects.requireNonNull(
-                keyFile, "keyFile")
-                .toAbsolutePath().normalize();
+Missing or damaged keys are never silently replaced.
 
-        Path databaseFile = Path.of(base + ".mv.db");
+The caller must clear the returned array after use.
+*/
+public static synchronized char[] loadOrCreate(
+Path databaseBase, Path keyFile) throws IOException {
 
-        if (key.equals(base) || key.equals(databaseFile)) {
-            throw new IllegalArgumentException(
-                    "The key and database must use different files");
-        }
+Path base = Objects.requireNonNull(
+databaseBase, "databaseBase")
+.toAbsolutePath().normalize();
 
-        if (exists(key)) {
-            return readKey(key);
-        }
+Path key = Objects.requireNonNull(
+keyFile, "keyFile")
+.toAbsolutePath().normalize();
 
-        if (exists(databaseFile)) {
-            throw new IOException(
-                    "Database exists but its encryption key is missing");
-        }
+Path databaseFile = Path.of(base + ".mv.db");
 
-        return createKeyIfMissing(key);
-    }
+if (key.equals(base) || key.equals(databaseFile)) {
+throw new IllegalArgumentException(
+"The key and database must use different files");
+}
 
-    /** Read a key without ever creating or replacing it. */
-    public static synchronized char[] loadExisting(Path keyFile) throws IOException {
-        return readKey(Objects.requireNonNull(keyFile, "keyFile").toAbsolutePath().normalize());
-    }
+if (exists(key)) {
+return readKey(key);
+}
 
-    /** Build-time seed preparation only; application startup uses loadExisting. */
-    public static synchronized char[] loadOrCreateSeedKey(Path keyFile) throws IOException {
-        Path key = Objects.requireNonNull(keyFile, "keyFile").toAbsolutePath().normalize();
-        return exists(key) ? readKey(key) : createKeyIfMissing(key);
-    }
+if (exists(databaseFile)) {
+throw new IOException(
+"Database exists but its encryption key is missing");
+}
 
-    /**
-     * One-time code for creating the first administrator. Written to the
-     * private keys folder with owner-only permissions, so only someone who
-     * can read the installing user's files can finish the setup.
-     */
-    public static synchronized char[] loadOrCreateSetupCode(Path codeFile) throws IOException {
-        return loadOrCreateSeedKey(codeFile);
-    }
+return createKeyIfMissing(key);
+}
 
-    private static char[] createKeyIfMissing(Path key) throws IOException {
+/** Read a key without ever creating or replacing it. */
+public static synchronized char[] loadExisting(Path keyFile) throws IOException {
+return readKey(Objects.requireNonNull(keyFile, "keyFile").toAbsolutePath().normalize());
+}
 
-        Files.createDirectories(key.getParent());
+/**
 
-        byte[] randomBytes = new byte[KEY_BYTES];
-        RANDOM.nextBytes(randomBytes);
+One-time code for creating the first administrator. Written to the
 
-        byte[] serialized = (
-                HEADER
-                + Base64.getEncoder().encodeToString(randomBytes)
-                + "\n"
-        ).getBytes(StandardCharsets.US_ASCII);
+private keys folder with owner-only permissions, so only someone who
 
-        try {
-            writeNewKey(key, serialized);
-        } catch (FileAlreadyExistsException anotherCreator) {
-            // Read the existing key rather than replacing
-            // another process's key.
-        } finally {
-            Arrays.fill(randomBytes, (byte) 0);
-            Arrays.fill(serialized, (byte) 0);
-        }
+can read the installing user's files can finish the setup.
+*/
+public static synchronized char[] loadOrCreateSetupCode(Path codeFile) throws IOException {
+Path code = Objects.requireNonNull(codeFile, "codeFile").toAbsolutePath().normalize();
+return exists(code) ? readKey(code) : createKeyIfMissing(code);
+}
 
-        return readKey(key);
-    }
+private static char[] createKeyIfMissing(Path key) throws IOException {
 
-    private static boolean exists(Path file) throws IOException {
-        try {
-            Files.readAttributes(
-                    file,
-                    BasicFileAttributes.class,
-                    LinkOption.NOFOLLOW_LINKS);
+ Files.createDirectories(key.getParent());
 
-            return true;
-        } catch (NoSuchFileException missing) {
-            return false;
-        }
-    }
+ byte[] randomBytes = new byte[KEY_BYTES];
+ RANDOM.nextBytes(randomBytes);
 
-    private static char[] readKey(Path file) throws IOException {
-        BasicFileAttributes attributes = Files.readAttributes(
-                file,
-                BasicFileAttributes.class,
-                LinkOption.NOFOLLOW_LINKS);
+ byte[] serialized = (
+         HEADER
+         + Base64.getEncoder().encodeToString(randomBytes)
+         + "\n"
+ ).getBytes(StandardCharsets.US_ASCII);
 
-        if (!attributes.isRegularFile() || attributes.size() > 128) {
-            throw new IOException("Invalid database key file");
-        }
+ try {
+     writeNewKey(key, serialized);
+ } catch (FileAlreadyExistsException anotherCreator) {
+     // Read the existing key rather than replacing
+     // another process's key.
+ } finally {
+     Arrays.fill(randomBytes, (byte) 0);
+     Arrays.fill(serialized, (byte) 0);
+ }
 
-        byte[] bytes = Files.readAllBytes(file);
+ return readKey(key);
 
-        try {
-            String text = new String(
-                    bytes, StandardCharsets.US_ASCII);
+}
 
-            if (!text.startsWith(HEADER)) {
-                throw new IOException("Unknown database key format");
-            }
+private static boolean exists(Path file) throws IOException {
+try {
+Files.readAttributes(
+file,
+BasicFileAttributes.class,
+LinkOption.NOFOLLOW_LINKS);
 
-            String encoded = text.substring(HEADER.length()).strip();
-            byte[] decoded;
+     return true;
+ } catch (NoSuchFileException missing) {
+     return false;
+ }
 
-            try {
-                decoded = Base64.getDecoder().decode(encoded);
-            } catch (IllegalArgumentException malformed) {
-                throw new IOException(
-                        "Invalid database key encoding", malformed);
-            }
+}
 
-            try {
-                if (decoded.length != KEY_BYTES
-                        || !Base64.getEncoder()
-                                .encodeToString(decoded)
-                                .equals(encoded)) {
+private static char[] readKey(Path file) throws IOException {
+BasicFileAttributes attributes = Files.readAttributes(
+file,
+BasicFileAttributes.class,
+LinkOption.NOFOLLOW_LINKS);
 
-                    throw new IOException(
-                            "Invalid database key length or encoding");
-                }
+ if (!attributes.isRegularFile() || attributes.size() > 128) {
+     throw new IOException("Invalid database key file");
+ }
 
-                return encoded.toCharArray();
-            } finally {
-                Arrays.fill(decoded, (byte) 0);
-            }
-        } finally {
-            Arrays.fill(bytes, (byte) 0);
-        }
-    }
+ byte[] bytes = Files.readAllBytes(file);
 
-    private static void writeNewKey(
-            Path file, byte[] bytes) throws IOException {
+ try {
+     String text = new String(
+             bytes, StandardCharsets.US_ASCII);
 
-        FileAttribute<?> permissions =
-                privatePermissions(file.getParent());
+     if (!text.startsWith(HEADER)) {
+         throw new IOException("Unknown database key format");
+     }
 
-        try (FileChannel channel = FileChannel.open(
-                file,
-                Set.of(
-                        StandardOpenOption.CREATE_NEW,
-                        StandardOpenOption.WRITE),
-                permissions)) {
+     String encoded = text.substring(HEADER.length()).strip();
+     byte[] decoded;
 
-            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+     try {
+         decoded = Base64.getDecoder().decode(encoded);
+     } catch (IllegalArgumentException malformed) {
+         throw new IOException(
+                 "Invalid database key encoding", malformed);
+     }
 
-            while (buffer.hasRemaining()) {
-                channel.write(buffer);
-            }
+     try {
+         if (decoded.length != KEY_BYTES
+                 || !Base64.getEncoder()
+                         .encodeToString(decoded)
+                         .equals(encoded)) {
 
-            channel.force(true);
-        }
+             throw new IOException(
+                     "Invalid database key length or encoding");
+         }
 
-        // If writing fails, the exception propagates and the file is
-        // left for diagnosis. It is never automatically replaced.
-    }
+         return encoded.toCharArray();
+     } finally {
+         Arrays.fill(decoded, (byte) 0);
+     }
+ } finally {
+     Arrays.fill(bytes, (byte) 0);
+ }
 
-    /** Restrict access at creation, before writing the secret. */
-    private static FileAttribute<?> privatePermissions(
-            Path folder) throws IOException {
+}
 
-        var store = Files.getFileStore(folder);
+private static void writeNewKey(
+Path file, byte[] bytes) throws IOException {
 
-        if (store.supportsFileAttributeView("posix")) {
-            return PosixFilePermissions.asFileAttribute(
-                    PosixFilePermissions.fromString("rw-------"));
-        }
+ FileAttribute<?> permissions =
+         privatePermissions(file.getParent());
 
-        if (store.supportsFileAttributeView("acl")) {
-            var owner = Files.getOwner(folder);
+ try (FileChannel channel = FileChannel.open(
+         file,
+         Set.of(
+                 StandardOpenOption.CREATE_NEW,
+                 StandardOpenOption.WRITE),
+         permissions)) {
 
-            List<AclEntry> entries = List.of(
-                    AclEntry.newBuilder()
-                            .setType(AclEntryType.ALLOW)
-                            .setPrincipal(owner)
-                            .setPermissions(
-                                    EnumSet.allOf(
-                                            AclEntryPermission.class))
-                            .build());
+     ByteBuffer buffer = ByteBuffer.wrap(bytes);
 
-            return new FileAttribute<List<AclEntry>>() {
-                @Override
-                public String name() {
-                    return "acl:acl";
-                }
+     while (buffer.hasRemaining()) {
+         channel.write(buffer);
+     }
 
-                @Override
-                public List<AclEntry> value() {
-                    return entries;
-                }
-            };
-        }
+     channel.force(true);
+ }
 
-        throw new IOException(
-                "File system does not support private key file permissions");
-    }
+ // If writing fails, the exception propagates and the file is
+ // left for diagnosis. It is never automatically replaced.
+
+}
+
+/** Restrict access at creation, before writing the secret. */
+private static FileAttribute<?> privatePermissions(
+Path folder) throws IOException {
+
+ var store = Files.getFileStore(folder);
+
+ if (store.supportsFileAttributeView("posix")) {
+     return PosixFilePermissions.asFileAttribute(
+             PosixFilePermissions.fromString("rw-------"));
+ }
+
+ if (store.supportsFileAttributeView("acl")) {
+     var owner = Files.getOwner(folder);
+
+     List<AclEntry> entries = List.of(
+             AclEntry.newBuilder()
+                     .setType(AclEntryType.ALLOW)
+                     .setPrincipal(owner)
+                     .setPermissions(
+                             EnumSet.allOf(
+                                     AclEntryPermission.class))
+                     .build());
+
+     return new FileAttribute<List<AclEntry>>() {
+         @Override
+         public String name() {
+             return "acl:acl";
+         }
+
+         @Override
+         public List<AclEntry> value() {
+             return entries;
+         }
+     };
+ }
+
+ throw new IOException(
+         "File system does not support private key file permissions");
+
+}
 }
