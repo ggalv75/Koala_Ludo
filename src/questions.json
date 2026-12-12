@@ -493,6 +493,32 @@
 	    "(1) Corrective\n(2) Adaptive\n(3) Perfective\n(4) Preventive"
 	  ],
 	  "correctOptionIndex": 3
-	}
+	},
+    {
+      "id": 39,
+      "level": "HARD",
+      "topic": "JUnit Annotations",
+      "text": "במחלקת בדיקות המשתמשת ב־JUnit 4 הוגדרו ארבע בדיקות:\n1. בדיקה רגילה המסתיימת בהצלחה.\n2. בדיקה המסומנת ב־@Ignore.\n3. בדיקה המשתמשת ב־@Test(expected=IllegalArgumentException.class), וזורקת את החריגה הצפויה.\n4. בדיקה המשתמשת ב־@Test(timeout=1000), שהייתה נמשכת 1,500 מילישניות אלמלא מגבלת הזמן.\n\nבנוסף, הוגדרו מתודות תקינות המסומנות ב־@BeforeClass, @Before ו־@After, אשר מסתיימות בהצלחה.\n\nמה יהיו תוצאות הרצת הבדיקות ומספר ההפעלות של מתודות האתחול והסיום?",
+      "options": [
+        "הצליחו: 3, נכשלו: 1, דולגו: 0; BeforeClass: 1, Before: 4, After: 4",
+        "הצליחו: 2, נכשלו: 1, דולגו: 1; BeforeClass: 3, Before: 3, After: 3",
+        "הצליחו: 2, נכשלו: 1, דולגו: 1; BeforeClass: 1, Before: 3, After: 3",
+        "הצליחו: 1, נכשלו: 2, דולגו: 1; BeforeClass: 1, Before: 3, After: 3"
+      ],
+      "correctOptionIndex": 2
+    },
+    {
+      "id": 40,
+      "level": "MEDIUM",
+      "topic": "Integration Testing – Interface Misuse",
+      "text": "צוות פיתוח השלים את בדיקות היחידה של כל רכיבי המערכת בנפרד. לאחר שילוב הרכיבים מתגלה שרכיב אחד שולח פרמטרים בסדר שגוי לרכיב אחר, אף שכל אחד מהרכיבים פועל כראוי בפני עצמו. איזה סוג בדיקה ואיזה סוג שגיאה מתאימים למקרה?",
+      "options": [
+        "Unit Testing – Timing Error",
+        "Integration Testing – Interface Misuse",
+        "Acceptance Testing – Interface Misunderstanding",
+        "Regression Testing – Performance Error"
+      ],
+      "correctOptionIndex": 1
+    }
   ]
 }
