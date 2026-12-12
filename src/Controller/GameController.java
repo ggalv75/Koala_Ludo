@@ -243,7 +243,8 @@ public final class GameController {
 
 	/** Ask the player before discarding the current game. */
 	private void confirmLeaveGame() {
-		if (Dialogs.confirm(window.component(), "יציאה מהמשחק", "המשחק הנוכחי לא יישמר. לחזור למסך הפתיחה?")) {
+		if (Dialogs.confirm(window.component(), "יציאה מהמשחק", "המשחק הנוכחי לא יישמר. לחזור למסך הפתיחה?",
+				"כן, לצאת", "לא, להמשיך לשחק")) {
 			showMainMenu();
 		}
 	}

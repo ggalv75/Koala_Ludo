@@ -23,10 +23,15 @@ public final class Dialogs {
         JOptionPane.showMessageDialog(parent, rtl(message), title, JOptionPane.INFORMATION_MESSAGE);
     }
 
-    /** Ask the user to confirm a potentially destructive action. */
+    /** Ask the user to confirm a potentially destructive action, in the Koala style. */
     public static boolean confirm(Component parent, String title, String message) {
-        return JOptionPane.showConfirmDialog(parent, rtl(message), title, JOptionPane.YES_NO_OPTION)
-                == JOptionPane.YES_OPTION;
+        return confirm(parent, title, message, "כן", "לא");
+    }
+
+    /** Same as {@link #confirm(Component, String, String)} with custom button captions. */
+    public static boolean confirm(Component parent, String title, String message,
+                                  String yesText, String noText) {
+        return ConfirmDialog.show(parent, title, message, yesText, noText);
     }
 
     /** Display the Easy-level rules using the custom Koala dialog. */

@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import Model.PlayerColor;
+import View.ConfirmDialog;
 import View.GameBoardView;
 import View.GameSetupView;
 import View.MainMenuView;
@@ -249,7 +251,7 @@ class GameControllerIntegrationTest {
                 "Rules dialog close button not found");
     }
 
-    /** Handle standard JOptionPane dialogs for exit confirmation. */
+    /** Answer the Koala exit confirmation dialog by clicking its yes or no button. */
     private void clickAndAnswerDialog(String buttonName, String expectedTitle, int answer) {
         AtomicReference<String> actualTitle = new AtomicReference<>();
         AtomicReference<String> dialogProblem = new AtomicReference<>();
@@ -258,13 +260,17 @@ class GameControllerIntegrationTest {
                 if (window instanceof JDialog dialog && dialog.isShowing()) {
                     ((Timer) event.getSource()).stop();
                     actualTitle.set(dialog.getTitle());
-                    List<JOptionPane> panes = findComponents(dialog, JOptionPane.class);
-                    if (panes.size() == 1) {
-                        panes.get(0).setValue(answer);
+                    String wanted = answer == JOptionPane.YES_OPTION
+                            ? ConfirmDialog.YES_NAME : ConfirmDialog.NO_NAME;
+                    JButton target = findComponents(dialog, JButton.class).stream()
+                            .filter(button -> wanted.equals(button.getName()))
+                            .findFirst().orElse(null);
+                    if (target != null) {
+                        target.doClick();
                     } else {
-                        dialogProblem.set("לא נמצא רכיב הודעה יחיד בחלון");
+                        dialogProblem.set("לא נמצא כפתור האישור בחלון");
+                        dialog.dispose();
                     }
-                    dialog.dispose();
                     return;
                 }
             }
