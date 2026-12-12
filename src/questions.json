@@ -467,7 +467,32 @@
         "אין צורך בבדיקה נוספת: כיסוי פקודות מלא מבטיח שכל צירופי הקלט נבדקו."
       ],
       "correctOptionIndex": 2
-    }
+    },
+	{
+	  "id": 37,
+	  "level": "EASY",
+	  "topic": "Code Smells",
+	  "text": "במהלך פיתוח מערכת תוכנה, מפתח מוסיף ממשקים, מחלקות מופשטות ומנגנוני הרחבה עבור יכולות שאינן נדרשות כיום, מתוך הנחה שאולי יהיה בהן צורך בעתיד. כתוצאה מכך, הקוד נעשה מורכב יותר וקשה לתחזוקה.\n\nאיזה Code Smell מתואר בתרחיש, ומהי דרך הטיפול המתאימה?",
+	  "options": [
+	    "Duplicate Code - איחוד קטעי קוד חוזרים למתודה משותפת.",
+	    "Long Methods - פיצול מתודות ארוכות למתודות קצרות יותר.",
+	    "Speculative Generality - הסרת מנגנוני ההרחבה שאינם נדרשים.",
+	    "Data Clumping - איחוד קבוצות נתונים חוזרות לאובייקט משותף."
+	  ],
+	  "correctOptionIndex": 2
+	},
+	{
+	  "id": 38,
+	  "level": "MEDIUM",
+	  "topic": "Software Maintenance",
+	  "text": "חברה מתחזקת מערכת תוכנה קיימת. במסגרת גרסה חדשה בוצעו ארבע פעולות:\n1. תיקון תקלה הגורמת לחישוב שגוי של מחיר הזמנה.\n2. התאמת המערכת לגרסה חדשה של מערכת ההפעלה.\n3. הוספת אפשרות לייצוא דוחות בעקבות דרישת לקוח חדשה.\n4. איתור ותיקון ליקוי בניהול הזיכרון, שטרם גרם לכשל במערכת.\n\nמהו הסיווג הנכון של פעולות התחזוקה, לפי סדר הופעתן?",
+	  "options": [
+	    "(1) Corrective\n(2) Perfective\n(3) Adaptive\n(4) Preventive",
+	    "(1) Preventive\n(2) Adaptive\n(3) Perfective\n(4) Corrective",
+	    "(1) Corrective\n(2) Adaptive\n(3) Preventive\n(4) Perfective",
+	    "(1) Corrective\n(2) Adaptive\n(3) Perfective\n(4) Preventive"
+	  ],
+	  "correctOptionIndex": 3
+	}
   ]
 }
-
