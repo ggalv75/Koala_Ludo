@@ -220,8 +220,9 @@ public final class GameController {
 						|| state.activeQuestion().get().id() != question.id()
 						|| state.questionPieceId().orElse(-1) != pieceId)
 					return;
-				String playerName = state.players().get(state.piece(pieceId).ownerIndex()).name();
-				int selectedIndex = QuestionDialog.showQuestion(window.component(), question, playerName);
+				Player owner = state.players().get(state.piece(pieceId).ownerIndex());
+				int selectedIndex = QuestionDialog.showQuestion(window.component(), question, owner.name(),
+						owner.color());
 
 				runSafely(() -> expectedEngine.submitQuestionAnswerWithMovement(selectedIndex)
 						.ifPresent(result -> QuestionDialog.showAnswerFeedback(window.component(),
