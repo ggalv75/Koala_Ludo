@@ -44,7 +44,9 @@ public final class LudoApplication {
                     activeSounds.shutdown();
                     data.close();
                 }, "koala-data-shutdown"));
-                new GameController(sounds, GameHistoryRepository.atDefaultLocation(), data).start();
+                // The history is kept per computer, in the same user folder as the question database.
+                GameHistoryRepository history = GameHistoryRepository.inAppFolder(data.directory());
+                new GameController(sounds, history, data).start();
             } catch (RuntimeException error) {
                 if (sounds != null) sounds.shutdown();
                 data.close();

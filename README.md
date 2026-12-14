@@ -40,7 +40,7 @@ admin-setup.key
 
 game_history.csv
 
-התיקייה של LudoKoala.jar
+~/.koala-ludo/history/ (ב-Windows: C:\Users\<שם>\.koala-ludo\history\)
 
 היסטוריית המשחקים (FR-50)
 
@@ -134,7 +134,7 @@ FR-54, NFR-03 – כניסת מנהל לפני ניהול השאלות
 
 AdminLoginDialog, הממשק AdminAuthenticator
 
-- הקובץ `game_history.csv` נוצר בתיקייה של `LudoKoala.jar` (או בתיקיית הפרויקט כשמריצים מ-Eclipse), עם שורת הכותרות `gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration - HH:MM:SS` (כמו ב-FR-51). קובץ ישן עם הכותרות הקצרות עדיין נקרא. רשומה עם תאריך שלא קיים (למשל 31/02) נחשבת פגומה ולא מוצגת (FR-53). הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
+- הקובץ `game_history.csv` נוצר בתיקייה `~/.koala-ludo/history/` של המשתמש (גם כשמריצים מ-Eclipse), ליד בסיס הנתונים. כך לכל מחשב יש היסטוריה משלו, ו-ZIP של תיקיית ה-JAR לא מעביר משחקים ממחשב אחר. הקובץ נוצר עם שורת הכותרות `gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration - HH:MM:SS` (כמו ב-FR-51). קובץ ישן עם הכותרות הקצרות עדיין נקרא. רשומה עם תאריך שלא קיים (למשל 31/02) נחשבת פגומה ולא מוצגת (FR-53). הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
 
 חלון הכניסה מסתיר את הסיסמה, מוחק אותה מהזיכרון אחרי הבדיקה, לא מגלה אם שם המשתמש או הסיסמה שגויים, ונחסם אחרי 3 ניסיונות. הבדיקה עצמה נעשית במחלקה שמממשת AdminAuthenticator (גיבוב סיסמאות באמצעות PBKDF2).
 

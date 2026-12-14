@@ -1,11 +1,9 @@
 package Model;
 
 import java.io.IOException;
-import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -23,12 +21,21 @@ import java.util.Optional;
  * Rows are only appended, so earlier games are never changed. Values that contain a comma,
  * a quote or a line break are quoted by the usual CSV rules (RFC 4180).
  *
- * <p>The file path is given to the constructor, so tests use a temporary file and the game
- * uses the folder of the runnable JAR, without paths of the development computer (NFR-07).
+ * <p>The file path is given to the constructor, so tests use a temporary file. The game keeps
+ * the file in the user's own data folder ({@code ~/.koala-ludo/history}), next to the question
+ * database, so every computer has its own history: copying or sharing the JAR (or a ZIP of its
+ * folder) never carries the games of another computer, and nothing depends on paths of the
+ * development computer (NFR-07).
  */
 public final class GameHistoryRepository {
-    /** File name used next to the runnable JAR. */
+    /** Name of the history file. */
     public static final String FILE_NAME = "game_history.csv";
+
+    /** Sub-folder of the application data folder that holds the history file. */
+    public static final String FOLDER_NAME = "history";
+
+    /** Application data folder inside the user's home folder (the same one the database uses). */
+    public static final String APP_FOLDER_NAME = ".koala-ludo";
 
     /**
      * FR-51: the header row of the course schema, with the field names exactly as the template
@@ -51,9 +58,22 @@ public final class GameHistoryRepository {
         this.file = Objects.requireNonNull(file, "file");
     }
 
-    /** The history file next to the running JAR (or the working folder when run from the IDE). */
+    /**
+     * The history of this computer: {@code ~/.koala-ludo/history/game_history.csv}. The place does
+     * not depend on where the JAR is or on the working folder of the IDE.
+     */
     public static GameHistoryRepository atDefaultLocation() {
-        return new GameHistoryRepository(defaultFolder().resolve(FILE_NAME));
+        return inAppFolder(Path.of(System.getProperty("user.home"), APP_FOLDER_NAME));
+    }
+
+    /**
+     * The history inside the given application data folder ({@code <folder>/history/game_history.csv}).
+     * The game passes the folder of its database, so the questions and the history of a computer
+     * are kept together.
+     */
+    public static GameHistoryRepository inAppFolder(Path appFolder) {
+        Objects.requireNonNull(appFolder, "appFolder");
+        return new GameHistoryRepository(appFolder.resolve(FOLDER_NAME).resolve(FILE_NAME));
     }
 
     /** Where this repository reads and writes. */
@@ -243,17 +263,5 @@ public final class GameHistoryRepository {
     private boolean endsWithLineBreak() throws IOException {
         byte[] bytes = Files.readAllBytes(file);
         return bytes.length == 0 || bytes[bytes.length - 1] == '\n';
-    }
-
-    /** Folder of the runnable JAR; the working folder when the classes are not in a JAR. */
-    private static Path defaultFolder() {
-        Path workingFolder = Paths.get(System.getProperty("user.dir"));
-        try {
-            Path code = Paths.get(GameHistoryRepository.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            if (Files.isRegularFile(code) && code.getParent() != null) return code.getParent();
-        } catch (URISyntaxException | RuntimeException error) {
-            // Fall back to the working folder.
-        }
-        return workingFolder;
     }
 }

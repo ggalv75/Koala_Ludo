@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Unit tests of {@link GameHistoryRepository} (Exercise 6, section 2c; SRS FR-50 to FR-53).
  * Every test works on its own temporary file, so no test depends on another or on the real history.
- * Test IDs UT-G-01 to UT-G-16 match the table in iteration3_tests_Koala.
+ * Test IDs UT-G-01 to UT-G-19 match the table in iteration3_tests_Koala.
  */
 class GameHistoryRepositoryTest {
 
@@ -227,5 +227,39 @@ class GameHistoryRepositoryTest {
         assertEquals(1, loaded.entries().size());
         assertEquals(0, loaded.skippedRows());
         assertEquals(2, repository.save(twoPlayers()).gameId());
+    }
+
+    @Test
+    void ut17_defaultLocationIsInTheUsersOwnDataFolder() {
+        Path expected = Path.of(System.getProperty("user.home"), ".koala-ludo", "history", "game_history.csv");
+
+        assertEquals(expected, GameHistoryRepository.atDefaultLocation().file());
+    }
+
+    @Test
+    void ut18_firstSaveCreatesTheHistoryFolderInsideTheAppFolder() throws IOException {
+        Path appFolder = folder.resolve("home").resolve(".koala-ludo");
+        GameHistoryRepository local = GameHistoryRepository.inAppFolder(appFolder);
+
+        local.save(twoPlayers());
+
+        assertEquals(appFolder.resolve("history").resolve("game_history.csv"), local.file());
+        assertTrue(Files.isRegularFile(local.file()));
+        assertEquals(1, local.loadAll().entries().size());
+    }
+
+    @Test
+    void ut19_eachComputerKeepsItsOwnHistory() throws IOException {
+        GameHistoryRepository first = GameHistoryRepository.inAppFolder(folder.resolve("computer-1"));
+        GameHistoryRepository second = GameHistoryRepository.inAppFolder(folder.resolve("computer-2"));
+
+        first.save(twoPlayers());
+        first.save(result(Difficulty.HARD, 61, LocalDateTime.of(2026, 12, 14, 9, 0, 0), "Omer", "Diana"));
+        GameHistoryEntry onSecond = second.save(
+                result(Difficulty.MEDIUM, 300, LocalDateTime.of(2026, 12, 14, 10, 0, 0), "Dor", "Gal"));
+
+        assertEquals(2, first.loadAll().entries().size());
+        assertEquals(List.of("Dor"), second.loadAll().entries().stream().map(e -> e.nameAt(1)).toList());
+        assertEquals(1, onSecond.gameId(), "ids are counted per computer");
     }
 }
