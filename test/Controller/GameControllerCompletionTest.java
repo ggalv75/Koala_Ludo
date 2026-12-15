@@ -16,10 +16,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import javax.swing.AbstractButton;
-import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -34,6 +32,7 @@ import Model.GameListener;
 import Model.GameState;
 import Model.PlayerColor;
 import View.GameBoardView;
+import View.MessageDialog;
 import View.GameSetupView;
 import View.GameSounds;
 import View.ResultsView;
@@ -312,40 +311,38 @@ class GameControllerCompletionTest {
 
     private void startDialogResponder() {
         dialogAnswered = new CountDownLatch(1);
+        dialogProblem = null;
 
-        dialogResponder = new Timer(50, event -> {
+        dialogResponder = new Timer(50,event -> {
             for (Window window : frame.getOwnedWindows()) {
-                if (window instanceof JDialog dialog
-                        && dialog.isShowing()) {
-
+                if (window instanceof MessageDialog dialog && dialog.isShowing()) {
                     ((Timer) event.getSource()).stop();
 
                     dialogTitle = dialog.getTitle();
 
-                    dialogText =
-                            findComponents(dialog, JLabel.class)
-                                    .stream()
-                                    .map(JLabel::getText)
-                                    .filter(Objects::nonNull)
-                                    .reduce(
-                                            "",
-                                            (left, right) ->
-                                                    left + "\n" + right
-                                    );
+                    dialogText = findComponents(dialog,JLabel.class)
+                    		.stream()
+                            .map(JLabel::getText)
+                            .filter(Objects::nonNull)
+                            .reduce("",(left,right) -> left + "\n" + right);
 
-                    List<JOptionPane> panes =
-                            findComponents(
-                                    dialog, JOptionPane.class);
+                    List<AbstractButton> buttons = findComponents(dialog,AbstractButton.class)
+                            .stream()
+                            .filter(button -> "message-ok".equals(button.getName()))
+                            .toList();
 
-                    if (panes.size() == 1) {
-                        panes.get(0).setValue(
-                                JOptionPane.OK_OPTION);
+                    if (buttons.size() == 1 && buttons.get(0).isEnabled()) {
+                        buttons.get(0).doClick(0);
+
+                        if (dialog.isShowing()) {
+                            dialogProblem = "חלון ההודעה לא נסגר לאחר לחיצה על אישור";
+                            dialog.dispose();
+                        }
                     } else {
-                        dialogProblem =
-                                "לא נמצא רכיב הודעה יחיד";
+                        dialogProblem = "לא נמצא כפתור אישור יחיד ופעיל";
+                        dialog.dispose();
                     }
 
-                    dialog.dispose();
                     dialogAnswered.countDown();
                     return;
                 }
@@ -354,7 +351,6 @@ class GameControllerCompletionTest {
 
         dialogResponder.start();
     }
-
     private void awaitDialog() throws InterruptedException {
         assertTrue(
                 dialogAnswered.await(10, TimeUnit.SECONDS),

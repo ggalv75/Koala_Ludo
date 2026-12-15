@@ -370,10 +370,12 @@ public final class BoardCanvas extends JPanel {
         Board board = state.board();
         int n = board.size();
 
-        cell = Math.max(10, Math.min((getWidth() - 20) / n, (getHeight() - 20) / n));
+        cell = Math.max(10, Math.min((getWidth() - 10) / n, (getHeight() - 10) / n));
 
         originX = (getWidth() - cell * n) / 2;
         originY = (getHeight() - cell * n) / 2;
+        
+        drawBoardSurface(g,n);
 
         for (PlayerColor color : PlayerColor.values()) {
             drawCastle(g, board, color);
@@ -390,6 +392,33 @@ public final class BoardCanvas extends JPanel {
         drawPlayerFinishCelebration(g, board);
 
         g.dispose();
+    }
+    
+    /** Draw a soft shadow and a light frame behind the game board. */
+    private void drawBoardSurface(Graphics2D g,int n) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+
+        int boardSize = cell * n;
+
+        // Soft outer shadow.
+        g2.setColor(new Color(24,85,65,24));
+        g2.fillRoundRect(originX - 5,originY - 3,boardSize + 10,boardSize + 8,16,16);
+
+        // Inner shadow.
+        g2.setColor(new Color(24,85,65,40));
+        g2.fillRoundRect(originX - 3,originY - 1,boardSize + 6,boardSize + 6,12,12);
+
+        // Light frame surrounding the board.
+        g2.setColor(new Color(255,255,255));
+        g2.fillRoundRect(originX - 3,originY - 3,boardSize + 6,boardSize + 6,10,10);
+
+        // Green outline around the board frame.
+        g2.setColor(new Color(120, 170, 142));
+        g2.setStroke(new BasicStroke(1.6f));
+        g2.drawRoundRect(originX - 3, originY - 3, boardSize + 6, boardSize + 6, 10, 10);
+        
+        g2.dispose();
     }
 
     private Rectangle rect(Position p) {

@@ -90,7 +90,7 @@ public final class MainMenuView extends JPanel {
         };
 
         card.setOpaque(false);
-        card.setPreferredSize(new Dimension(545, 690));
+        card.setPreferredSize(new Dimension(565, 720));
         card.setBorder(new EmptyBorder(18, 48, 32, 48));
 
         // Header: Koala mascot, title and subtitle.
@@ -107,7 +107,7 @@ public final class MainMenuView extends JPanel {
         title.setForeground(DARK);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel subtitle = new JLabel("PLAY  \u2022  ROLL  \u2022  WIN");
+        JLabel subtitle = new JLabel("ROLL  \u2022  THINK  \u2022  WIN");
         subtitle.setFont(new Font(Font.DIALOG, Font.BOLD, 13));
         subtitle.setForeground(MUTED);
         subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -173,9 +173,9 @@ public final class MainMenuView extends JPanel {
         if (sounds == null) {
             card.add(footer, BorderLayout.SOUTH);
         } else {
-            JPanel bottom = new JPanel(new BorderLayout(0, 10));
+            JPanel bottom = new JPanel(new BorderLayout(0, 6));
             bottom.setOpaque(false);
-            JPanel soundRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+            JPanel soundRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 4));
             soundRow.setOpaque(false);
             soundRow.add(new SoundToggle(SoundToggle.Kind.MUSIC, sounds));
             bottom.add(soundRow, BorderLayout.CENTER);
