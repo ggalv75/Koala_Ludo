@@ -49,50 +49,27 @@ public final class AdminSetupDialog extends JDialog {
     }
 
     private JPanel buildContent() {
-        JPanel panel = new JPanel(new BorderLayout(0, 14));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
-        JLabel title = Theme.label("הגדרת חשבון מנהל לניהול השאלות", 20, true);
-        title.setHorizontalAlignment(SwingConstants.CENTER);
-        panel.add(title, BorderLayout.NORTH);
-        username.setColumns(22);
+        AdminForm form = new AdminForm("הגדרת מנהל ראשוני",
+                "בחרו שם משתמש וסיסמה באורך " + minimumPasswordLength + " תווים לפחות");
         username.setName("admin-setup-username");
         password.setName("admin-setup-password");
         confirmation.setName("admin-setup-confirmation");
         setupCode.setName("admin-setup-code");
-        setupCode.setFont(Theme.font(15, false));
         error.setName("admin-setup-error");
-        error.setForeground(Theme.KOALA_ERROR);
-        password.setFont(Theme.font(15, false));
-        confirmation.setFont(Theme.font(15, false));
-        JPanel fields = new JPanel(new GridLayout(0, 1, 0, 6));
-        fields.setOpaque(false);
-        fields.add(Theme.label("שם משתמש", 14, true));
-        fields.add(username);
-        fields.add(Theme.label("סיסמה", 14, true));
-        fields.add(password);
-        fields.add(Theme.label("אימות סיסמה", 14, true));
-        fields.add(confirmation);
-        fields.add(Theme.label("קוד הגדרה חד-פעמי", 14, true));
-        fields.add(setupCode);
-        fields.add(Theme.label("את הקוד מעתיקים מהשורה השנייה בקובץ: " + codeLocation, 12, false));
-        fields.add(Theme.label("הסיסמה צריכה להכיל לפחות "
-                + minimumPasswordLength + " תווים.", 13, false));
-        fields.add(error);
-        panel.add(fields, BorderLayout.CENTER);
+        form.field("שם משתמש", username);
+        form.field("סיסמה", password);
+        form.field("אימות סיסמה", confirmation);
+        form.field("קוד הגדרה חד־פעמי", setupCode);
+        form.setupHint(codeLocation);
         JButton submit = Theme.button("יצירת מנהל", true);
         submit.setName("admin-setup-submit");
         submit.addActionListener(event -> submit());
         JButton cancel = Theme.button("ביטול", false);
         cancel.setName("admin-setup-cancel");
         cancel.addActionListener(event -> dispose());
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        actions.setOpaque(false);
-        actions.add(submit);
-        actions.add(cancel);
-        panel.add(actions, BorderLayout.SOUTH);
+        form.actions(error, submit, cancel);
         getRootPane().setDefaultButton(submit);
-        return panel;
+        return form;
     }
 
     void submit() {

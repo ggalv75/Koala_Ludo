@@ -28,8 +28,8 @@ public final class DieFace extends JComponent {
 
     /** Give the animated die a consistent size inside the game's sidebar. */
     public DieFace() {
-        setPreferredSize(new Dimension(86, 86));
-        setMinimumSize(new Dimension(86, 86));
+        setPreferredSize(new Dimension(96, 96));
+        setMinimumSize(new Dimension(72, 72));
         setOpaque(false);
     }
 
@@ -130,12 +130,20 @@ public final class DieFace extends JComponent {
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             double cx = getWidth() / 2.0;
             double cy = getHeight() / 2.0;
-            int size = Math.max(24, Math.min(getWidth(), getHeight()) - 26);
+            int size = Math.max(24, Math.min(getWidth(), getHeight()) - 22);
             double damping = rolling ? (1 - progress) : 0;
             double bounce = rolling ? Math.abs(Math.sin(4 * Math.PI * progress)) * (9 * damping) : 0;
             double ease = rolling ? 1 - Math.pow(1 - progress, 3) : 0;
             double angle = rolling ? 4 * Math.PI * ease + Math.sin(12 * Math.PI * progress) * 0.13 * damping : 0;
             double squish = rolling ? 0.07 * damping * Math.sin(8 * Math.PI * progress) : 0;
+            // Keep the rotating die inside the component bounds.
+            if (rolling) {
+                double rotationFactor = Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle));
+                double stretch = 1 + Math.abs(squish);
+                double available = Math.min(getWidth(), getHeight() - 2 * bounce);
+                int safeSize = (int) (available / (rotationFactor * stretch)) - 10;
+                size = Math.max(1, Math.min(size, safeSize));
+            }
 
             // The floor shadow is stationary while the die hops above it.
             g.setColor(new Color(28, 45, 68, rolling ? 37 : 24));

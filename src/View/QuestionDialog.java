@@ -12,6 +12,12 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Objects;
+import java.text.Bidi;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.plaf.basic.BasicScrollBarUI;
+import javax.swing.plaf.basic.BasicSplitPaneUI;
+import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import javax.swing.table.DefaultTableModel;
 import java.util.ArrayList;
 import java.util.List;
@@ -420,11 +426,7 @@ public final class QuestionDialog extends JDialog {
 
     /** Return the movement size for each question difficulty. */
     private static int steps(QuestionLevel level) {
-        return switch (level) {
-            case EASY -> 1;
-            case MEDIUM -> 2;
-            case HARD -> 3;
-        };
+        return level.wrongAnswerPenalty();
     }
 
     /** "צעד אחד" or "N צעדים". */
@@ -818,9 +820,13 @@ public final class QuestionDialog extends JDialog {
                 return column == 0 ? Integer.class : String.class;
             }
         };
-        private final JTable table = new JTable(model);
+        private final JTable table = new JTable(model) {
+            @Override public JToolTip createToolTip() {
+                return managementTooltip(this);
+            }
+        };
         private final JTextField topic = detailField();
-        private final JTextArea question = new JTextArea(3, 24);
+        private final JTextArea question = new JTextArea(5, 24);
         private final JTextField[] options = {
             detailField(), detailField(), detailField(), detailField()
         };
@@ -871,22 +877,37 @@ public final class QuestionDialog extends JDialog {
             listPane.setColumnHeaderView(table.getTableHeader());
             listPane.setBorder(BorderFactory.createEmptyBorder());
             listPane.getViewport().setBackground(Color.WHITE);
-            listPane.getVerticalScrollBar().setUnitIncrement(34);
+            styleScrollPane(listPane, 34);
             JPanel listCard = new ManagementCard(new BorderLayout());
             listCard.add(listPane, BorderLayout.CENTER);
-            listCard.setPreferredSize(new Dimension(700, 270));
+            listCard.setPreferredSize(new Dimension(700, 240));
             listCard.setMinimumSize(new Dimension(0, 105));
 
             JPanel editor = buildEditor();
-            editor.setPreferredSize(new Dimension(700, 465));
+            editor.setPreferredSize(new Dimension(700, 500));
             editor.setMinimumSize(new Dimension(0, 155));
             JSplitPane content = new JSplitPane(JSplitPane.VERTICAL_SPLIT, listCard, editor);
             content.setBorder(null);
             content.setOpaque(false);
             content.setBackground(Theme.KOALA_BORDER);
+            content.setUI(new BasicSplitPaneUI() {
+                @Override public BasicSplitPaneDivider createDefaultDivider() {
+                    return new BasicSplitPaneDivider(this) {
+                        @Override public void paint(Graphics g) {
+                            g.setColor(Theme.KOALA_BACKGROUND);
+                            g.fillRect(0, 0, getWidth(), getHeight());
+                            g.setColor(Theme.KOALA_BORDER);
+                            int x = Math.max(0, (getWidth() - 44) / 2);
+                            g.fillRoundRect(x, Math.max(0, (getHeight() - 3) / 2),
+                                    Math.min(44, getWidth()), 3, 3, 3);
+                        }
+                    };
+                }
+            });
+            content.setBorder(null);
             content.setDividerSize(10);
             content.setContinuousLayout(true);
-            content.setResizeWeight(0.42);
+            content.setResizeWeight(0.32);
             add(content, BorderLayout.CENTER);
             status.setFont(Theme.font(14, true));
             status.setBorder(new EmptyBorder(1, 4, 1, 4));
@@ -959,7 +980,7 @@ public final class QuestionDialog extends JDialog {
                     @Override public Component getTableCellRendererComponent(JTable t,
                             Object value, boolean selected, boolean focus, int row, int col) {
                         super.getTableCellRendererComponent(t, value, selected, focus, row, col);
-                        setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                        setComponentOrientation(textOrientation(value == null ? "" : value.toString()));
                         setHorizontalAlignment(col == 0 || col == 3
                                 ? SwingConstants.CENTER : SwingConstants.RIGHT);
                         setBorder(new EmptyBorder(0, 10, 0, 10));
@@ -975,7 +996,7 @@ public final class QuestionDialog extends JDialog {
                                 default -> Theme.KOALA_TEXT;
                             });
                         }
-                        setToolTipText(fullTextTooltip(value == null ? "" : value.toString()));
+                        setToolTipText(tooltipText(value == null ? "" : value.toString()));
                         return this;
                     }
                 });
@@ -998,13 +1019,16 @@ public final class QuestionDialog extends JDialog {
 
             styleTextField(topic);
             styleTextComponent(question);
-            question.setRows(3);
+            question.setRows(5);
+            trackTextDirection(question);
             question.setMargin(new Insets(5, 9, 5, 9));
             JScrollPane questionPane = new JScrollPane(question);
             questionPane.setBorder(BorderFactory.createLineBorder(Theme.KOALA_BORDER));
             questionPane.getViewport().setBackground(Color.WHITE);
-            questionPane.setPreferredSize(new Dimension(300, 82));
-            questionPane.setMinimumSize(new Dimension(0, 82));
+            questionPane.setPreferredSize(new Dimension(300, 130));
+            questionPane.setMinimumSize(new Dimension(0, 130));
+            questionPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            styleScrollPane(questionPane, 18);
             formRow(fields, 0, "נושא", topic);
             formRow(fields, 1, "נוסח השאלה", questionPane);
             for (int i = 0; i < options.length; i++) {
@@ -1030,7 +1054,7 @@ public final class QuestionDialog extends JDialog {
                     ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
             editorPane.setBorder(null);
             editorPane.getViewport().setBackground(Color.WHITE);
-            editorPane.getVerticalScrollBar().setUnitIncrement(18);
+            styleScrollPane(editorPane, 18);
             panel.add(editorPane, BorderLayout.CENTER);
             JPanel actions = transparent(new FlowLayout(FlowLayout.LEADING, 9, 0));
             actions.add(save);
@@ -1072,6 +1096,7 @@ public final class QuestionDialog extends JDialog {
             styleTextComponent(field);
             field.setColumns(24);
             field.setHorizontalAlignment(SwingConstants.RIGHT);
+            trackTextDirection(field);
             field.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(Theme.KOALA_BORDER),
                     new EmptyBorder(4, 9, 4, 9)));
@@ -1080,20 +1105,133 @@ public final class QuestionDialog extends JDialog {
         private static JTextField detailField() {
             JTextField field = new JTextField() {
                 @Override public String getToolTipText(MouseEvent event) {
-                    return fullTextTooltip(getText());
+                    return tooltipText(getText());
+                }
+                @Override public JToolTip createToolTip() {
+                    return managementTooltip(this);
                 }
             };
-            // A long one-line answer remains intact; hover to read the full text.
             ToolTipManager.sharedInstance().registerComponent(field);
             return field;
         }
 
-        private static String fullTextTooltip(String text) {
-            if (text == null || text.isBlank()) return null;
-            return "<html><div dir='rtl' style='width:420px;text-align:right'>"
-                    + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                          .replace("\r\n", "\n").replace("\n", "<br>")
-                    + "</div></html>";
+        /** Choose the base direction from the first strong character, without altering saved text. */
+        private static ComponentOrientation textOrientation(String text) {
+            return new Bidi(text == null ? "" : text, Bidi.DIRECTION_DEFAULT_RIGHT_TO_LEFT)
+                    .baseIsLeftToRight() ? ComponentOrientation.LEFT_TO_RIGHT
+                    : ComponentOrientation.RIGHT_TO_LEFT;
+        }
+
+        private static void refreshTextDirection(javax.swing.text.JTextComponent field) {
+            ComponentOrientation direction = textOrientation(field.getText());
+            if (field.getComponentOrientation().isLeftToRight() != direction.isLeftToRight()) {
+                field.setComponentOrientation(direction);
+            }
+        }
+
+        private static void trackTextDirection(javax.swing.text.JTextComponent field) {
+            field.getDocument().addDocumentListener(new DocumentListener() {
+                private void changed() {
+                    // Recalculate after the document edit finishes; do not modify the data.
+                    SwingUtilities.invokeLater(() -> refreshTextDirection(field));
+                }
+                @Override public void insertUpdate(DocumentEvent e) { changed(); }
+                @Override public void removeUpdate(DocumentEvent e) { changed(); }
+                @Override public void changedUpdate(DocumentEvent e) { changed(); }
+            });
+        }
+
+        private static String tooltipText(String text) {
+            return text == null || text.isBlank() ? null : text;
+        }
+
+        private static JToolTip managementTooltip(JComponent owner) {
+            JToolTip tip = new ManagementTooltip();
+            tip.setComponent(owner);
+            return tip;
+        }
+
+        /** A local, wrapped tooltip with the same palette as the management screen. */
+        private static final class ManagementTooltip extends JToolTip {
+            private static final int WIDTH = 420;
+            private static final int PAD = 10;
+
+            private JTextArea content() {
+                String text = getTipText() == null ? "" : getTipText();
+                JTextArea area = new JTextArea(text);
+                area.setFont(Theme.font(14, false));
+                area.setForeground(Theme.KOALA_TEXT);
+                area.setComponentOrientation(textOrientation(text));
+                area.setLineWrap(true);
+                area.setWrapStyleWord(true);
+                area.setEditable(false);
+                area.setOpaque(false);
+                area.setBorder(null);
+                area.setMargin(new Insets(0, 0, 0, 0));
+                area.setSize(WIDTH - PAD * 2, 10000);
+                return area;
+            }
+
+            @Override public Dimension getPreferredSize() {
+                return new Dimension(WIDTH, content().getPreferredSize().height + PAD * 2);
+            }
+
+            @Override protected void paintBorder(Graphics g) { }
+
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setColor(Theme.KOALA_ROW_BACKGROUND);
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.setColor(Theme.KOALA_BORDER);
+                g.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
+                JTextArea area = content();
+                area.setSize(Math.max(1, getWidth() - PAD * 2), Math.max(1, getHeight() - PAD * 2));
+                g.translate(PAD, PAD);
+                area.paint(g);
+                g.dispose();
+            }
+        }
+
+        /** Style only the three scroll panes owned by this screen, not the shared Swing theme. */
+        private static void styleScrollPane(JScrollPane pane, int unitIncrement) {
+            JScrollBar bar = pane.getVerticalScrollBar();
+            bar.setUI(new ManagementScrollBarUI());
+            bar.setPreferredSize(new Dimension(13, 0));
+            bar.setUnitIncrement(unitIncrement);
+            pane.setWheelScrollingEnabled(true);
+        }
+
+        private static final class ManagementScrollBarUI extends BasicScrollBarUI {
+            private JButton hiddenArrow() {
+                JButton button = new JButton();
+                Dimension zero = new Dimension(0, 0);
+                button.setPreferredSize(zero);
+                button.setMinimumSize(zero);
+                button.setMaximumSize(zero);
+                button.setFocusable(false);
+                return button;
+            }
+
+            @Override protected JButton createDecreaseButton(int orientation) { return hiddenArrow(); }
+            @Override protected JButton createIncreaseButton(int orientation) { return hiddenArrow(); }
+
+            @Override protected Dimension getMinimumThumbSize() { return new Dimension(9, 28); }
+
+            @Override protected void paintTrack(Graphics g, JComponent component, Rectangle bounds) {
+                g.setColor(Theme.KOALA_ROW_BACKGROUND);
+                g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+            }
+
+            @Override protected void paintThumb(Graphics graphics, JComponent component, Rectangle bounds) {
+                if (bounds.isEmpty() || !component.isEnabled()) return;
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(isThumbRollover() || isDragging ? Theme.KOALA_PRIMARY_DARK
+                        : Theme.KOALA_PRIMARY);
+                g.fillRoundRect(bounds.x + 3, bounds.y + 2, Math.max(1, bounds.width - 6),
+                        Math.max(1, bounds.height - 4), 8, 8);
+                g.dispose();
+            }
         }
 
         private static void styleCombo(JComboBox<?> combo) {
@@ -1324,7 +1462,15 @@ public final class QuestionDialog extends JDialog {
         private void fillForm(QuestionDraft d) {
             topic.setText(d.topic());
             question.setText(d.text());
-            for (int i = 0; i < options.length; i++) options[i].setText(d.options().get(i));
+            refreshTextDirection(topic);
+            refreshTextDirection(question);
+            topic.setCaretPosition(0);
+            question.setCaretPosition(0);
+            for (int i = 0; i < options.length; i++) {
+                options[i].setText(d.options().get(i));
+                refreshTextDirection(options[i]);
+                options[i].setCaretPosition(0);
+            }
             level.setSelectedItem(d.level());
             correct.setSelectedIndex(d.correctIndex());
         }

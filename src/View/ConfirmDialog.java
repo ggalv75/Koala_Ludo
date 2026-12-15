@@ -93,12 +93,12 @@ public final class ConfirmDialog extends JDialog {
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER), new EmptyBorder(16, 20, 16, 14)));
 
-        JPanel titleRow = new JPanel(new BorderLayout(12, 0));
-        titleRow.setOpaque(false);
-        titleRow.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        titleRow.add(new QuestionMark(), BorderLayout.LINE_START);
-        titleRow.add(rightLabel(title, 20, true, TEXT), BorderLayout.CENTER);
-        header.add(titleRow, BorderLayout.CENTER);
+        JLabel heading = new JLabel(title,SwingConstants.CENTER);
+        heading.setFont(Theme.font(20,true));
+        heading.setForeground(TEXT);
+        heading.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        header.add(new QuestionMark(),BorderLayout.LINE_START);
+        header.add(heading,BorderLayout.CENTER);
 
         JButton close = new JButton("×");
         close.setName(CLOSE_NAME);
@@ -106,7 +106,9 @@ public final class ConfirmDialog extends JDialog {
         close.setForeground(MUTED);
         close.setFocusPainted(false);
         close.setContentAreaFilled(false);
-        close.setBorder(new EmptyBorder(0, 8, 0, 8));
+        close.setBorder(new EmptyBorder(0,0,0,0));
+        close.setMargin(new Insets(0,0,0,0));
+        close.setPreferredSize(new Dimension(42,42));
         close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         close.addActionListener(e -> answer(false));
         header.add(close, BorderLayout.LINE_END);
@@ -115,13 +117,14 @@ public final class ConfirmDialog extends JDialog {
 
     /** The question inside a rounded white card. */
     private JPanel buildMessage(String message) {
-        JLabel text = new JLabel("<html><div dir='rtl' style='text-align:right; width:"
+        JLabel text = new JLabel("<html><div dir='rtl' style='text-align:center; width:"
                 + (WIDTH - 110) + "px'>" + Dialogs.escape(message).replace("\n", "<br>")
                 + "</div></html>");
         text.setName("confirm-message");
         text.setFont(Theme.font(15, false));
         text.setForeground(TEXT);
-        text.setHorizontalAlignment(SwingConstants.RIGHT);
+        text.setHorizontalAlignment(SwingConstants.CENTER);
+        text.setVerticalAlignment(SwingConstants.CENTER);
         text.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 
         RoundedCard card = new RoundedCard();
@@ -218,8 +221,6 @@ public final class ConfirmDialog extends JDialog {
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
             g2.setColor(BORDER);
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
-            g2.setColor(new Color(102, 170, 132));
-            g2.fillRoundRect(getWidth() - 6, 12, 3, getHeight() - 24, 3, 3);
             g2.dispose();
             super.paintComponent(g);
         }
