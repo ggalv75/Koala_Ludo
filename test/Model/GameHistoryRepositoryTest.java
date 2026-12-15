@@ -17,12 +17,16 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Unit tests of {@link GameHistoryRepository} (Exercise 6, section 2c; SRS FR-50 to FR-53).
  * Every test works on its own temporary file, so no test depends on another or on the real history.
- * Test IDs UT-G-01 to UT-G-19 match the table in iteration3_tests_Koala.
+ * Test IDs UT-G-01 to UT-G-21 match the table in iteration3_tests_Koala.
  */
 class GameHistoryRepositoryTest {
 
-    /** FR-51: the course template header, with the formats inside the timestamp and duration names. */
+    /** FR-51: the header of the course template file, with the formats inside the timestamp and duration names. */
     private static final String HEADER_LINE = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),"
+            + "1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)";
+
+    /** Header written by the builds of 10-15.12, before the course template file was checked. */
+    private static final String PREVIOUS_HEADER_LINE = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),"
             + "1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration - HH:MM:SS";
 
     /** Header of files written by the first iteration 3 build. */
@@ -261,5 +265,35 @@ class GameHistoryRepositoryTest {
         assertEquals(2, first.loadAll().entries().size());
         assertEquals(List.of("Dor"), second.loadAll().entries().stream().map(e -> e.nameAt(1)).toList());
         assertEquals(1, onSecond.gameId(), "ids are counted per computer");
+    }
+
+    @Test
+    void ut20_officialTemplateFileIsReadAndExtended() throws IOException {
+        // The course file "History-DataBase Template - Game.csv" as published: Windows line breaks,
+        // no byte order mark, and a space after the timestamp of the sample row.
+        Files.writeString(file, HEADER_LINE + "\r\n1,hard,19/10/2026;12:01:00 ,Mor,Noy,Safa,Muhammed,01:05:04",
+                StandardCharsets.UTF_8);
+
+        GameHistoryRepository.LoadResult before = repository.loadAll();
+        GameHistoryEntry saved = repository.save(twoPlayers());
+
+        assertEquals(1, before.entries().size());
+        assertEquals(0, before.skippedRows());
+        assertEquals(List.of("Mor", "Noy", "Safa", "Muhammed"), before.entries().get(0).placeNames());
+        assertEquals(3_904, before.entries().get(0).durationSeconds());
+        assertEquals(2, saved.gameId());
+        assertEquals(List.of(2, 1), repository.loadAll().entries().stream().map(GameHistoryEntry::gameId).toList());
+    }
+
+    @Test
+    void ut21_fileWithThePreviousDurationHeaderIsStillRead() throws IOException {
+        Files.writeString(file, PREVIOUS_HEADER_LINE + "\n1,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n",
+                StandardCharsets.UTF_8);
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertEquals(1, loaded.entries().size());
+        assertEquals(0, loaded.skippedRows());
+        assertEquals(2, repository.save(twoPlayers()).gameId());
     }
 }
