@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Unit tests of {@link GameHistoryRepository} (Exercise 6, section 2c; SRS FR-50 to FR-53).
  * Every test works on its own temporary file, so no test depends on another or on the real history.
- * Test IDs UT-G-01 to UT-G-21 match the table in iteration3_tests_Koala.
+ * Test IDs UT-G-01 to UT-G-25 match the table in iteration3_tests_Koala.
  */
 class GameHistoryRepositoryTest {
 
@@ -295,5 +295,71 @@ class GameHistoryRepositoryTest {
         assertEquals(1, loaded.entries().size());
         assertEquals(0, loaded.skippedRows());
         assertEquals(2, repository.save(twoPlayers()).gameId());
+    }
+
+    /** An old build's history file next to the JAR: previous header and two games. */
+    private Path legacyFile(String name) throws IOException {
+        Path jarFolder = Files.createDirectories(folder.resolve(name));
+        Path legacy = jarFolder.resolve("game_history.csv");
+        Files.writeString(legacy, "\uFEFF" + PREVIOUS_HEADER_LINE + "\n"
+                + "1,easy,01/12/2026;10:00:00,Gal,Dor,,,00:10:00\n"
+                + "7,hard,02/12/2026;11:30:00,Omer,Diana,Dor,,00:42:05\n", StandardCharsets.UTF_8);
+        return legacy;
+    }
+
+    @Test
+    void ut22_gamesOfAnOlderBuildAreMovedOnceToTheComputersHistory() throws IOException {
+        Path legacy = legacyFile("jar-folder");
+        GameHistoryRepository local = GameHistoryRepository.inAppFolder(folder.resolve("home"));
+
+        assertEquals(java.util.Optional.of(legacy.toAbsolutePath().normalize()),
+                local.importLegacyHistory(List.of(legacy)));
+
+        List<String> lines = Files.readAllLines(local.file(), StandardCharsets.UTF_8);
+        assertEquals("\uFEFF" + HEADER_LINE, lines.get(0), "the new file gets the template header");
+        assertEquals(List.of("1,easy,01/12/2026;10:00:00,Gal,Dor,,,00:10:00",
+                "7,hard,02/12/2026;11:30:00,Omer,Diana,Dor,,00:42:05"), lines.subList(1, lines.size()));
+        assertEquals(List.of(7, 1), local.loadAll().entries().stream().map(GameHistoryEntry::gameId).toList());
+        assertEquals(8, local.save(twoPlayers()).gameId(), "new ids continue after the old ones");
+    }
+
+    @Test
+    void ut23_oldFileIsRenamedSoItIsNotImportedAgainElsewhere() throws IOException {
+        Path legacy = legacyFile("jar-folder");
+        GameHistoryRepository local = GameHistoryRepository.inAppFolder(folder.resolve("home"));
+        local.importLegacyHistory(List.of(legacy));
+
+        assertFalse(Files.exists(legacy));
+        assertTrue(Files.isRegularFile(legacy.resolveSibling("game_history.csv.migrated")));
+        GameHistoryRepository otherComputer = GameHistoryRepository.inAppFolder(folder.resolve("other-home"));
+        assertTrue(otherComputer.importLegacyHistory(List.of(legacy)).isEmpty());
+        assertFalse(Files.exists(otherComputer.file()));
+    }
+
+    @Test
+    void ut24_existingHistoryOfThisComputerIsNeverReplaced() throws IOException {
+        GameHistoryRepository local = GameHistoryRepository.inAppFolder(folder.resolve("home"));
+        local.save(twoPlayers());
+        String before = Files.readString(local.file(), StandardCharsets.UTF_8);
+        Path legacy = legacyFile("jar-folder");
+
+        assertTrue(local.importLegacyHistory(List.of(legacy)).isEmpty());
+        assertEquals(before, Files.readString(local.file(), StandardCharsets.UTF_8));
+        assertTrue(Files.exists(legacy), "the old file is left alone");
+    }
+
+    @Test
+    void ut25_filesThatAreNotAHistoryOrHaveNoGamesAreSkipped() throws IOException {
+        Path other = Files.createDirectories(folder.resolve("a")).resolve("game_history.csv");
+        Files.writeString(other, "name,score\nGal,10\n", StandardCharsets.UTF_8);
+        Path headerOnly = Files.createDirectories(folder.resolve("b")).resolve("game_history.csv");
+        Files.writeString(headerOnly, HEADER_LINE + "\n", StandardCharsets.UTF_8);
+        Path legacy = legacyFile("c");
+        GameHistoryRepository local = GameHistoryRepository.inAppFolder(folder.resolve("home"));
+
+        assertEquals(java.util.Optional.of(legacy.toAbsolutePath().normalize()), local.importLegacyHistory(
+                List.of(folder.resolve("missing.csv"), other, headerOnly, legacy)), "the first real history is used");
+        assertTrue(Files.exists(other) && Files.exists(headerOnly), "skipped files are not renamed");
+        assertEquals(2, local.loadAll().entries().size());
     }
 }

@@ -28,6 +28,16 @@ public final class LudoApplication {
             return;
         }
 
+        // The history is kept per computer, in the same user folder as the question database.
+        GameHistoryRepository history = GameHistoryRepository.inAppFolder(data.directory());
+        try {
+            // Games saved by an older build next to the JAR are moved here once, so none are lost.
+            history.importLegacyHistory(GameHistoryRepository.legacyLocations());
+        } catch (IOException | RuntimeException error) {
+            // The game still starts; the old file stays where it was and can be copied by hand.
+            System.err.println("Could not import the old game history: " + error.getMessage());
+        }
+
         SwingUtilities.invokeLater(() -> {
             try {
                 // The cross-platform look keeps colours and Hebrew layout the same on every computer.
@@ -44,8 +54,6 @@ public final class LudoApplication {
                     activeSounds.shutdown();
                     data.close();
                 }, "koala-data-shutdown"));
-                // The history is kept per computer, in the same user folder as the question database.
-                GameHistoryRepository history = GameHistoryRepository.inAppFolder(data.directory());
                 new GameController(sounds, history, data).start();
             } catch (RuntimeException error) {
                 if (sounds != null) sounds.shutdown();

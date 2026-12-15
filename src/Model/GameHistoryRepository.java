@@ -1,9 +1,13 @@
 package Model;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -85,6 +89,93 @@ public final class GameHistoryRepository {
 
     /** Where this repository reads and writes. */
     public Path file() { return file; }
+
+    /** Name the old file gets after its games were moved, so it is never imported a second time. */
+    public static final String MIGRATED_SUFFIX = ".migrated";
+
+    /**
+     * Where builds before the per-computer history kept the file: next to the running JAR, and the
+     * working folder (the project folder when the game runs from Eclipse). Missing files are skipped
+     * by {@link #importLegacyHistory(List)}.
+     */
+    public static List<Path> legacyLocations() {
+        List<Path> locations = new ArrayList<>();
+        try {
+            Path code = Paths.get(GameHistoryRepository.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (Files.isRegularFile(code) && code.getParent() != null) locations.add(code.getParent().resolve(FILE_NAME));
+        } catch (URISyntaxException | RuntimeException error) {
+            // No JAR folder is known; the working folder is still checked.
+        }
+        Path working = Paths.get(System.getProperty("user.dir")).resolve(FILE_NAME);
+        if (!locations.contains(working)) locations.add(working);
+        return List.copyOf(locations);
+    }
+
+    /**
+     * One-time move of the games saved by an older build, so updating the game does not lose them.
+     *
+     * <p>It runs only while this computer has no history of its own yet. The first candidate that is
+     * a Koala history file (its first row is the schema header, or a header of an older build) and
+     * holds at least one game is copied here: the rows are kept exactly as they are, including their
+     * ids, and the header becomes the current template header. The old file is then renamed to
+     * {@code game_history.csv.migrated}, so a copy of that folder (for example in a ZIP for another
+     * computer) does not bring these games along. If renaming is not allowed, the copy is still kept.
+     * Once this computer has its own file, nothing is imported again, so the histories of different
+     * computers stay separate.
+     *
+     * @param candidates old file locations, in order of preference ({@link #legacyLocations()})
+     * @return the file the games came from, or empty when nothing was imported
+     * @throws IOException when an old file cannot be read or the new file cannot be written
+     */
+    public synchronized Optional<Path> importLegacyHistory(List<Path> candidates) throws IOException {
+        Objects.requireNonNull(candidates, "candidates");
+        if (Files.exists(file) && Files.size(file) > 0) return Optional.empty();
+        Path target = file.toAbsolutePath().normalize();
+        for (Path candidate : candidates) {
+            if (candidate == null || !Files.isRegularFile(candidate)) continue;
+            Path legacy = candidate.toAbsolutePath().normalize();
+            if (legacy.equals(target)) continue;
+            List<String> lines = Files.readAllLines(legacy, StandardCharsets.UTF_8);
+            if (lines.isEmpty()) continue;
+            String first = lines.get(0).startsWith(BOM) ? lines.get(0).substring(1) : lines.get(0);
+            if (!isHeader(first)) continue; // not a Koala history file
+            List<String> rows = lines.subList(1, lines.size()).stream().filter(row -> !row.isBlank()).toList();
+            if (rows.isEmpty()) continue;
+            writeNewFile(rows);
+            markMigrated(legacy);
+            return Optional.of(legacy);
+        }
+        return Optional.empty();
+    }
+
+    /** Write the template header and the rows to a temporary file, then move it into place. */
+    private void writeNewFile(List<String> rows) throws IOException {
+        Path folder = file.toAbsolutePath().getParent();
+        if (folder != null) Files.createDirectories(folder);
+        StringBuilder text = new StringBuilder(BOM).append(String.join(",", HEADER)).append(System.lineSeparator());
+        for (String row : rows) text.append(row).append(System.lineSeparator());
+        Path temporary = Files.createTempFile(folder, "game_history", ".tmp");
+        try {
+            Files.writeString(temporary, text, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException error) {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    /** Rename the old file after its games were moved; a read-only folder only skips the rename. */
+    private static void markMigrated(Path legacy) {
+        try {
+            Files.move(legacy, legacy.resolveSibling(legacy.getFileName() + MIGRATED_SUFFIX),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException error) {
+            // The games are already copied; leaving the old file in place is harmless here.
+        }
+    }
 
     /** Result of reading the file: the valid games, newest first, and how many rows were damaged. */
     public record LoadResult(List<GameHistoryEntry> entries, int skippedRows) {
