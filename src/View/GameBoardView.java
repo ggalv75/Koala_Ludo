@@ -1,4 +1,3 @@
-
 package View;
 
 import Model.*;
@@ -18,22 +17,22 @@ import java.util.function.LongSupplier;
 public final class GameBoardView extends JPanel implements GameListener {
     private static final long serialVersionUID = 1L;
     private final BoardCanvas canvas;
-    private final JLabel clock = Theme.label("00:00:00", 24, true);
-    private final JLabel level = Theme.label("", 14, false);
-    private final JLabel turn = Theme.label("", 18, true);
+    private final JLabel clock = Theme.label("00:00:00",24,true);
+    private final JLabel level = Theme.label("",14,false);
+    private final JLabel turn = Theme.label("",18,true);
     private final DieFace die = new DieFace();
     /** Boost / UltraBoost die, shown only when the throw has one (FR-15, FR-21). */
     private final DieFace multiplierDie = new DieFace();
     /** Name under the multiplier die (Boost / UltraBoost), so the two dice are not confused. */
-    private final JLabel multiplierCaption = Theme.label("", 12, true);
+    private final JLabel multiplierCaption = Theme.label("",12,true);
     private JPanel multiplierColumn;
-    private final JLabel rollInfo = Theme.label("", 14, false);
+    private final JLabel rollInfo = Theme.label("",14,false);
     /** FR-15, FR-16: multiplier die value and steps on the track; hidden when there is no multiplier. */
-    private final JLabel multiplierInfo = Theme.label("", 13, false);
-    private final JLabel trackStepsInfo = Theme.label("", 13, false);
-    private final JButton rollButton = Theme.button("הטלת קובייה", true);
-    private final JLabel status = Theme.label("", 14, false);
-    private final JPanel playersList = new JPanel(new GridLayout(0, 1, 0, 6));
+    private final JLabel multiplierInfo = Theme.label("",13,false);
+    private final JLabel trackStepsInfo = Theme.label("",13,false);
+    private final JButton rollButton = createGameButton("הטלת קובייה",true);
+    private final JLabel status = Theme.label("",14,false);
+    private final JPanel playersList = new JPanel(new GridLayout(0,1,0,6));
     private JPanel playersCard;
     private final JTextArea log = new JTextArea();
     private final LongSupplier elapsedSeconds;
@@ -45,7 +44,7 @@ public final class GameBoardView extends JPanel implements GameListener {
     private MovementVisual lastMovement;
     private boolean visualSequenceRunning;
     private Timer surpriseTimer;
-    private final JLabel surpriseInfo = Theme.label("", 14, true);
+    private final JLabel surpriseInfo = Theme.label("",14,true);
     private JPanel surpriseCard;
 
     private interface VisualEvent { }
@@ -60,18 +59,18 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     private record SurpriseVisual(SurpriseEvent event) implements VisualEvent { }
 
-    private record VisualFrame(GameState state, VisualEvent event,
-                               Map<Integer, Integer> steps) { }
+    private record VisualFrame(GameState state,VisualEvent event,
+                               Map<Integer,Integer> steps) { }
     private boolean animationsEnabled = true;
     private final GameSounds sounds;
 
     /** Board without audio (used by tests and anywhere sound is not needed). */
-    public GameBoardView(LongSupplier elapsedSeconds, Runnable onRoll, IntConsumer onPieceClick, Runnable onExit) {
-        this(elapsedSeconds, onRoll, onPieceClick, onExit, GameSounds.silent());
+    public GameBoardView(LongSupplier elapsedSeconds,Runnable onRoll,IntConsumer onPieceClick,Runnable onExit) {
+        this(elapsedSeconds,onRoll,onPieceClick,onExit,GameSounds.silent());
     }
 
     /** Initializes the board, sidebar, action handlers and clock timer, with dice and step sounds. */
-    public GameBoardView(LongSupplier elapsedSeconds, Runnable onRoll, IntConsumer onPieceClick, Runnable onExit,
+    public GameBoardView(LongSupplier elapsedSeconds,Runnable onRoll,IntConsumer onPieceClick,Runnable onExit,
                          GameSounds sounds) {
         this.elapsedSeconds = elapsedSeconds;
         this.sounds = Objects.requireNonNull(sounds);
@@ -79,58 +78,204 @@ public final class GameBoardView extends JPanel implements GameListener {
             if (!visualSequenceRunning) onPieceClick.accept(pieceId);
         });
         canvas.setOnSquareLanded(() -> sounds.play(SoundEffect.STEP));
-        canvas.setBackground(new Color(245, 238, 219));
-        canvas.setOpaque(true);
-        setLayout(new BorderLayout(0, 10));
-        setBackground(Theme.BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        canvas.setOpaque(false);
+        setLayout(new BorderLayout(0,10));
+        setBackground(Theme.KOALA_BACKGROUND);
+        setBorder(BorderFactory.createEmptyBorder(10,14,10,14));
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
-        header.add(Theme.label("לודו קואלה", 24, true), BorderLayout.LINE_START);
-        JButton exit = Theme.button("יציאה למסך הפתיחה", false);
+        JLabel gameTitle = Theme.label("לודו קואלה",24,true);
+        gameTitle.setForeground(Theme.KOALA_PRIMARY_DARK);
+        header.add(gameTitle,BorderLayout.LINE_START);
+        JButton exit = createGameButton("יציאה למסך הפתיחה",false);
         exit.setName("board-exit");
         exit.addActionListener(e -> onExit.run());
-        JPanel headerActions = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        JPanel headerActions = new JPanel(new FlowLayout(FlowLayout.LEADING,8,0));
         headerActions.setOpaque(false);
-        headerActions.add(new SoundToggle(SoundToggle.Kind.MUSIC, sounds));
-        headerActions.add(new SoundToggle(SoundToggle.Kind.EFFECTS, sounds));
+        headerActions.add(new SoundToggle(SoundToggle.Kind.MUSIC,sounds));
+        headerActions.add(new SoundToggle(SoundToggle.Kind.EFFECTS,sounds));
         headerActions.add(exit);
-        header.add(headerActions, BorderLayout.LINE_END);
-        add(header, BorderLayout.NORTH);
-        JPanel boardCard = Theme.card(new BorderLayout());
-        boardCard.setOpaque(true);
-        boardCard.setBackground(new Color(245, 238, 219));
-        boardCard.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(193, 180, 153), 2), BorderFactory.createEmptyBorder(14, 14, 14, 14)));
-        boardCard.add(canvas, BorderLayout.CENTER);
-        add(boardCard, BorderLayout.CENTER);
-        add(createSidePanel(onRoll), BorderLayout.LINE_START);
-        clockTimer = new Timer(1000, e -> clock.setText(GameClock.format(elapsedSeconds.getAsLong())));
+        header.add(headerActions,BorderLayout.LINE_END);
+        add(header,BorderLayout.NORTH);
+        JPanel boardCard = createBoardCard();
+        boardCard.add(canvas,BorderLayout.CENTER);
+        add(boardCard,BorderLayout.CENTER);
+        add(createSidePanel(onRoll),BorderLayout.LINE_START);
+        clockTimer = new Timer(1000,e -> clock.setText(GameClock.format(elapsedSeconds.getAsLong())));
         clockTimer.start();
+    }
+
+    /** Paint the game screen using the shared Koala gradient. */
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setPaint(new GradientPaint(0, 0, new Color(232, 244, 236), 0, getHeight(), new Color(195, 221, 208)));
+        g2.fillRect(0,0,getWidth(),getHeight());
+        g2.dispose();
+    }
+
+    /** Create the rounded forest-themed board container. */
+    private static JPanel createBoardCard() {
+        JPanel card = new JPanel(new BorderLayout()) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+
+                int w = getWidth();
+                int h = getHeight();
+
+                // Soft shadow.
+                g2.setColor(new Color(24,70,52,58));
+                g2.fillRoundRect(3,4,w - 5,h - 5,28,28);
+
+                // Forest gradient.
+                g2.setPaint(new GradientPaint(0,0,new Color(214,236,220),w,h,new Color(146,191,165)));
+                g2.fillRoundRect(1,1,w - 5,h - 6,28,28);
+
+                // Subtle eucalyptus decorations in the side margins.
+                int margin = Math.max(0,(w - h) / 2);
+
+                if (margin >= 70) {
+                    double scale = Math.min(1.35,(margin - 24) / 100.0);
+
+                    Graphics2D left = (Graphics2D) g2.create();
+                    left.clipRect(10,10,margin - 20,h - 20);
+                    drawForestBranch(left,margin / 2.0,h * 0.28,scale,-0.25);
+                    left.dispose();
+
+                    Graphics2D right = (Graphics2D) g2.create();
+                    right.clipRect(w - margin + 10,10,margin - 20,h - 20);
+                    drawForestBranch(right,w - margin / 2.0,h * 0.72,scale,Math.PI - 0.25);
+                    right.dispose();
+                }
+
+                // Rounded outline.
+                g2.setColor(new Color(95,150,120));
+                g2.drawRoundRect(1,1,w - 5,h - 6,28,28);
+                g2.dispose();
+            }
+        };
+
+        card.setOpaque(false);
+        card.setBorder(BorderFactory.createEmptyBorder(8,8,8,8));
+        return card;
+    }
+
+    /** Paint a subtle eucalyptus branch without external images. */
+    private static void drawForestBranch(Graphics2D g,double x,double y,double scale,double angle) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.translate(x,y);
+        g2.rotate(angle);
+        g2.scale(scale,scale);
+
+        // Branch stem.
+        g2.setColor(new Color(77,136,104,95));
+        g2.setStroke(new BasicStroke(2.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g2.draw(new java.awt.geom.QuadCurve2D.Double(-10,78,22,0,0,-78));
+
+        // Eucalyptus leaves.
+        for (int i = 0; i < 5; i++) {
+            int leafY = -65 + i * 29;
+
+            Graphics2D left = (Graphics2D) g2.create();
+            left.translate(-9,leafY);
+            left.rotate(-0.85);
+            left.setColor(new Color(77,136,104,78));
+            left.fillOval(-10,-22,20,44);
+            left.dispose();
+
+            Graphics2D right = (Graphics2D) g2.create();
+            right.translate(17,leafY + 12);
+            right.rotate(0.85);
+            right.setColor(new Color(77,136,104,78));
+            right.fillOval(-10,-22,20,44);
+            right.dispose();
+        }
+
+        g2.dispose();
+    }
+
+    /** Create a rounded action button using the Koala theme. */
+    private static JButton createGameButton(String text,boolean primary) {
+        JButton button = new JButton(text) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+
+                Color fill;
+
+                if (!isEnabled()) {
+                    fill = new Color(226,233,228);
+                } else if (primary) {
+                    fill = getModel().isPressed()
+                            ? Theme.KOALA_PRIMARY_DARK
+                            : getModel().isRollover()
+                            ? new Color(47,130,99)
+                            : Theme.KOALA_PRIMARY;
+                } else {
+                    fill = getModel().isPressed()
+                            ? new Color(220,236,225)
+                            : getModel().isRollover()
+                            ? new Color(235,244,239)
+                            : Color.WHITE;
+                }
+
+                g2.setColor(fill);
+                g2.fillRoundRect(0,0,getWidth() - 1,getHeight() - 1,14,14);
+
+                if (!primary || isFocusOwner()) {
+                    g2.setColor(isFocusOwner() ? Theme.KOALA_PRIMARY : Theme.KOALA_BORDER);
+                    g2.drawRoundRect(0,0,getWidth() - 1,getHeight() - 1,14,14);
+                }
+
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+
+        button.setFont(Theme.font(15,true));
+        button.setForeground(primary ? Color.WHITE : Theme.KOALA_PRIMARY_DARK);
+        button.setContentAreaFilled(false);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setOpaque(false);
+        button.setRolloverEnabled(true);
+        button.setBorder(BorderFactory.createEmptyBorder(10,20,10,20));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return button;
     }
 
     /** Builds the sidebar containing game status, dice controls, players and event log. */
     private JComponent createSidePanel(Runnable onRoll) {
         JPanel side = new JPanel();
-        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
+        side.setLayout(new BoxLayout(side,BoxLayout.Y_AXIS));
         side.setOpaque(false);
-        JPanel info = roundedPanel(new BorderLayout(0, 7), new Color(255, 254, 250), Theme.KOALA_BORDER);
-        JPanel infoTop = new JPanel(new BorderLayout(8, 0));
+        JPanel info = roundedPanel(new BorderLayout(0,7),new Color(255,254,250),Theme.KOALA_BORDER);
+        JPanel infoTop = new JPanel(new BorderLayout(8,0));
         infoTop.setOpaque(false);
-        clock.setFont(Theme.font(22, true));
+        clock.setFont(Theme.font(22,true));
         clock.setForeground(Theme.KOALA_PRIMARY_DARK);
         clock.setHorizontalAlignment(SwingConstants.RIGHT);
         level.setForeground(Theme.KOALA_MUTED);
-        infoTop.add(clock, BorderLayout.EAST);
-        infoTop.add(level, BorderLayout.WEST);
-        info.add(infoTop, BorderLayout.NORTH);
+        infoTop.add(clock,BorderLayout.EAST);
+        infoTop.add(level,BorderLayout.WEST);
+        info.add(infoTop,BorderLayout.NORTH);
         turn.setForeground(Theme.KOALA_TEXT);
         turn.setHorizontalAlignment(SwingConstants.RIGHT);
         turn.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        info.add(turn, BorderLayout.CENTER);
-        JCheckBox animations = new JCheckBox("אנימציות משחק וקובייה", true);
+        info.add(turn,BorderLayout.CENTER);
+        JCheckBox animations = new JCheckBox("אנימציות משחק וקובייה",true);
         animations.setName("animations-toggle");
         animations.setOpaque(false);
-        animations.setFont(Theme.font(12, false));
+        animations.setFont(Theme.font(12,false));
         animations.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         animations.addActionListener(e -> {
             animationsEnabled = animations.isSelected();
@@ -147,125 +292,120 @@ public final class GameBoardView extends JPanel implements GameListener {
             }
             updateRollButton();
         });
-        info.add(animations, BorderLayout.SOUTH);
-        side.add(fullWidth(info, 125));
+        info.add(animations,BorderLayout.SOUTH);
+        side.add(fullWidth(info,125));
         side.add(Box.createVerticalStrut(10));
-        JPanel dice = roundedPanel(new BorderLayout(0, 8), new Color(255, 254, 250), Theme.KOALA_BORDER);
-        JLabel diceTitle = Theme.label("הטלת קובייה", 16, true);
+        JPanel dice = roundedPanel(new BorderLayout(0,8),new Color(255,254,250),Theme.KOALA_BORDER);
+        JLabel diceTitle = Theme.label("הטלת קובייה",16,true);
         diceTitle.setForeground(Theme.KOALA_TEXT);
         diceTitle.setHorizontalAlignment(SwingConstants.RIGHT);
-        dice.add(diceTitle, BorderLayout.NORTH);
-        JPanel dieRow = new JPanel(new BorderLayout(8, 0));
+        dice.add(diceTitle,BorderLayout.NORTH);
+        JPanel dieRow = new JPanel(new BorderLayout(8,0));
         dieRow.setOpaque(false);
         // BoxLayout skips hidden components, so at Easy the step die keeps the whole width.
         JPanel diceFaces = new JPanel();
-        diceFaces.setLayout(new BoxLayout(diceFaces, BoxLayout.LINE_AXIS));
+        diceFaces.setLayout(new BoxLayout(diceFaces,BoxLayout.LINE_AXIS));
         diceFaces.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         diceFaces.setOpaque(false);
-        die.setMinimumSize(new Dimension(40, 40));
-        multiplierDie.setMinimumSize(new Dimension(40, 40));
-        diceFaces.add(captionedDie(die, Theme.label("קובייה", 12, true)));
+        diceFaces.add(captionedDie(die,Theme.label("קובייה",12,true)));
         multiplierDie.setName("multiplier-die");
         multiplierDie.setVisible(false);
         multiplierCaption.setName("multiplier-caption");
-        multiplierColumn = captionedDie(multiplierDie, multiplierCaption);
+        multiplierColumn = captionedDie(multiplierDie,multiplierCaption);
         multiplierColumn.setVisible(false);
         diceFaces.add(Box.createHorizontalStrut(6));
         diceFaces.add(multiplierColumn);
-        dieRow.add(diceFaces, BorderLayout.CENTER);
-        dieRow.add(rollInfoColumn(), BorderLayout.EAST);
-        dice.add(dieRow, BorderLayout.CENTER);
-        JPanel diceBottom = new JPanel(new BorderLayout(0, 6));
+        dieRow.add(diceFaces,BorderLayout.CENTER);
+        dieRow.add(rollInfoColumn(),BorderLayout.EAST);
+        dice.add(dieRow,BorderLayout.CENTER);
+        JPanel diceBottom = new JPanel(new BorderLayout(0,6));
         diceBottom.setOpaque(false);
         rollButton.setName("roll-button");
-        rollButton.setBackground(Theme.KOALA_PRIMARY);
-        rollButton.setForeground(Color.WHITE);
-        rollButton.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.KOALA_PRIMARY), BorderFactory.createEmptyBorder(8, 12, 8, 12)));
         rollButton.addActionListener(e -> startVisualRoll(onRoll));
-        rollButton.setPreferredSize(new Dimension(260, 40));
-        diceBottom.add(rollButton, BorderLayout.NORTH);
-        status.setFont(Theme.font(13, false));
+        rollButton.setPreferredSize(new Dimension(260,40));
+        diceBottom.add(rollButton,BorderLayout.NORTH);
+        status.setFont(Theme.font(13,false));
         status.setForeground(Theme.KOALA_MUTED);
         status.setVerticalAlignment(SwingConstants.CENTER);
         status.setHorizontalAlignment(SwingConstants.RIGHT);
-        status.setPreferredSize(new Dimension(260, 22));
-        diceBottom.add(status, BorderLayout.SOUTH);
-        dice.add(diceBottom, BorderLayout.SOUTH);
-        side.add(fullWidth(dice, 202));
+        status.setPreferredSize(new Dimension(260,22));
+        diceBottom.add(status,BorderLayout.SOUTH);
+        dice.add(diceBottom,BorderLayout.SOUTH);
+        side.add(fullWidth(dice,222));
         side.add(Box.createVerticalStrut(10));
-        surpriseCard = roundedPanel(new BorderLayout(), new Color(255, 248, 221), Theme.KOALA_BORDER);
+        surpriseCard = roundedPanel(new BorderLayout(),new Color(255,248,221),Theme.KOALA_BORDER);
         surpriseInfo.setName("surprise-info");
         surpriseInfo.setHorizontalAlignment(SwingConstants.RIGHT);
         surpriseInfo.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         surpriseInfo.setForeground(Theme.KOALA_PRIMARY_DARK);
-        surpriseCard.add(surpriseInfo, BorderLayout.CENTER);
+        surpriseCard.add(surpriseInfo,BorderLayout.CENTER);
         surpriseCard.setVisible(false);
-        side.add(fullWidth(surpriseCard, 100));
+        side.add(fullWidth(surpriseCard,100));
         side.add(Box.createVerticalStrut(10));
-        playersCard = roundedPanel(new BorderLayout(0, 8), new Color(255, 254, 250), Theme.KOALA_BORDER);
-        JLabel playersTitle = Theme.label("שחקנים", 16, true);
+        playersCard = roundedPanel(new BorderLayout(0,8),new Color(255,254,250),Theme.KOALA_BORDER);
+        JLabel playersTitle = Theme.label("שחקנים",16,true);
         playersTitle.setForeground(Theme.KOALA_TEXT);
         playersTitle.setHorizontalAlignment(SwingConstants.RIGHT);
-        playersCard.add(playersTitle, BorderLayout.NORTH);
+        playersCard.add(playersTitle,BorderLayout.NORTH);
         playersList.setOpaque(false);
-        playersList.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-        playersCard.add(playersList, BorderLayout.CENTER);
-        side.add(fullWidth(playersCard, 150));
+        playersList.setBorder(BorderFactory.createEmptyBorder(0,10,0,10));
+        playersCard.add(playersList,BorderLayout.CENTER);
+        side.add(fullWidth(playersCard,150));
         side.add(Box.createVerticalStrut(10));
-        JPanel logCard = roundedPanel(new BorderLayout(0, 7), new Color(255, 254, 250), Theme.KOALA_BORDER);
-        JLabel logTitle = Theme.label("מהלך המשחק", 16, true);
+        JPanel logCard = roundedPanel(new BorderLayout(0,7),new Color(255,254,250),Theme.KOALA_BORDER);
+        JLabel logTitle = Theme.label("מהלך המשחק",16,true);
         logTitle.setForeground(Theme.KOALA_TEXT);
         logTitle.setHorizontalAlignment(SwingConstants.RIGHT);
-        logCard.add(logTitle, BorderLayout.NORTH);
+        logCard.add(logTitle,BorderLayout.NORTH);
         log.setEditable(false);
         log.setLineWrap(true);
         log.setWrapStyleWord(true);
-        log.setFont(Theme.font(13, false));
+        log.setFont(Theme.font(13,false));
         log.setForeground(Theme.KOALA_TEXT);
         log.setBackground(Theme.KOALA_ROW_BACKGROUND);
-        log.setMargin(new Insets(8, 8, 8, 8));
+        log.setMargin(new Insets(8,8,8,8));
         log.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         JScrollPane logScroll = new JScrollPane(log);
         logScroll.setBorder(BorderFactory.createLineBorder(Theme.KOALA_BORDER));
         logScroll.getVerticalScrollBar().setUnitIncrement(12);
-        logCard.add(logScroll, BorderLayout.CENTER);
-        side.add(fullWidth(logCard, 180));
-        JScrollPane sidebar = new JScrollPane(side, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        logCard.add(logScroll,BorderLayout.CENTER);
+        side.add(fullWidth(logCard,180));
+        JScrollPane sidebar = new JScrollPane(side,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         sidebar.setBorder(null);
         sidebar.setOpaque(false);
         sidebar.getViewport().setOpaque(false);
-        sidebar.setPreferredSize(new Dimension(338, 700));
+        sidebar.setPreferredSize(new Dimension(338,700));
         sidebar.getVerticalScrollBar().setUnitIncrement(16);
         return sidebar;
     }
 
     /** Creates a rounded panel with a custom background and border. */
-    private static JPanel roundedPanel(LayoutManager layout, Color background, Color outline) {
+    private static JPanel roundedPanel(LayoutManager layout,Color background,Color outline) {
         JPanel panel = new JPanel(layout) {
             /** Paints the panel's rounded background and outline. */
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(background);
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 18, 18);
+                g2.fillRoundRect(0,0,getWidth() - 1,getHeight() - 1,18,18);
                 g2.setColor(outline);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 18, 18);
+                g2.drawRoundRect(0,0,getWidth() - 1,getHeight() - 1,18,18);
                 g2.dispose();
             }
         };
         panel.setOpaque(false);
-        panel.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
+        panel.setBorder(BorderFactory.createEmptyBorder(12,14,12,14));
         return panel;
     }
 
     /** Sets consistent width constraints for sidebar sections. */
-    private static JComponent fullWidth(JComponent component, int height) {
+    private static JComponent fullWidth(JComponent component,int height) {
         component.setAlignmentX(Component.CENTER_ALIGNMENT);
-        component.setMinimumSize(new Dimension(0, height));
-        component.setPreferredSize(new Dimension(320, height));
-        component.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        component.setMinimumSize(new Dimension(0,height));
+        component.setPreferredSize(new Dimension(320,height));
+        component.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
         return component;
     }
 
@@ -310,10 +450,10 @@ public final class GameBoardView extends JPanel implements GameListener {
         level.setText("רמת קושי: " + state.difficulty().displayName());
         Player current = state.currentPlayer();
         turn.setText("התור של " + current.name());
-        turn.setIcon(KoalaPiecePainter.icon(current.color(), 24));
+        turn.setIcon(KoalaPiecePainter.icon(current.color(),24));
         DiceRoll latest = state.latestRoll();
         die.setValue(latest == null ? 0 : latest.value());
-        updateMultiplierDie(state, latest);
+        updateMultiplierDie(state,latest);
         if (!die.isRolling()) showRollText(state);
         updateRollButton();
         String feedback = state.feedbackMessage();
@@ -324,7 +464,6 @@ public final class GameBoardView extends JPanel implements GameListener {
         log.setCaretPosition(0);
         log.applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
     }
-
 
     /**
      * Reconstruct intermediate piece positions from the final state and ordered
@@ -338,8 +477,8 @@ public final class GameBoardView extends JPanel implements GameListener {
         List<VisualEvent> events = List.copyOf(pendingVisualEvents);
         pendingVisualEvents.clear();
         lastMovement = null;
-        Map<Integer, Integer> steps = new HashMap<>();
-        for (Piece piece : state.pieces()) steps.put(piece.id(), piece.step());
+        Map<Integer,Integer> steps = new HashMap<>();
+        for (Piece piece : state.pieces()) steps.put(piece.id(),piece.step());
 
         for (int i = events.size() - 1; i >= 0; i--) {
             if (!(events.get(i) instanceof MovementVisual movement)) continue;
@@ -347,23 +486,23 @@ public final class GameBoardView extends JPanel implements GameListener {
                 PieceInteractionEvent.Capture capture = movement.interaction.capture();
                 Piece victim = state.piece(capture.pieceId());
                 int previousStep = state.board().route(victim.color()).indexOf(capture.square());
-                steps.put(victim.id(), previousStep);
+                steps.put(victim.id(),previousStep);
             }
             if (movement.move != null) {
-                steps.put(movement.move.pieceId(), movement.move.fromStep());
+                steps.put(movement.move.pieceId(),movement.move.fromStep());
             }
         }
 
         for (VisualEvent event : events) {
             if (event instanceof MovementVisual movement) {
                 if (movement.move != null) {
-                    steps.put(movement.move.pieceId(), movement.move.toStep());
+                    steps.put(movement.move.pieceId(),movement.move.toStep());
                 }
                 if (movement.interaction != null && movement.interaction.capture() != null) {
-                    steps.put(movement.interaction.capture().pieceId(), Piece.IN_CASTLE);
+                    steps.put(movement.interaction.capture().pieceId(),Piece.IN_CASTLE);
                 }
             }
-            visualFrames.addLast(new VisualFrame(state, event, Map.copyOf(steps)));
+            visualFrames.addLast(new VisualFrame(state,event,Map.copyOf(steps)));
         }
         if (!visualSequenceRunning) {
             visualSequenceRunning = true;
@@ -377,10 +516,10 @@ public final class GameBoardView extends JPanel implements GameListener {
         while (!visualFrames.isEmpty()) {
             VisualFrame frame = visualFrames.removeFirst();
             if (frame.event() instanceof SurpriseVisual surprise) {
-                canvas.setState(frame.state(), null, null, null, frame.steps());
-                showSurprise(surprise.event(), frame.state());
+                canvas.setState(frame.state(),null,null,null,frame.steps());
+                showSurprise(surprise.event(),frame.state());
                 if (animationsEnabled) {
-                    surpriseTimer = new Timer(1100, event -> {
+                    surpriseTimer = new Timer(1100,event -> {
                         Timer source = (Timer) event.getSource();
                         source.stop();
                         if (source != surpriseTimer) return;
@@ -396,8 +535,8 @@ public final class GameBoardView extends JPanel implements GameListener {
             }
             MovementVisual movement = (MovementVisual) frame.event();
             if (movement.move != null && !animationsEnabled) sounds.play(SoundEffect.STEP);
-            canvas.setState(frame.state(), movement.move, movement.interaction,
-                    movement.playerFinish, frame.steps());
+            canvas.setState(frame.state(),movement.move,movement.interaction,
+                    movement.playerFinish,frame.steps());
             if (canvas.isBusy()) {
                 canvas.whenEffectsFinish(this::advanceVisualSequence);
                 updateRollButton();
@@ -413,7 +552,7 @@ public final class GameBoardView extends JPanel implements GameListener {
         for (Runnable callback : callbacks) callback.run();
     }
 
-    private void showSurprise(SurpriseEvent event, GameState state) {
+    private void showSurprise(SurpriseEvent event,GameState state) {
         String player = state.players().get(event.playerIndex()).name();
         String text = "הפתעה ל" + player + ": " + event.displayName();
         if (event.type() == SurpriseType.MOVE_OPPONENT_BACKWARD
@@ -421,7 +560,7 @@ public final class GameBoardView extends JPanel implements GameListener {
             text += "\nבחר כלי יריב מסומן על הלוח.";
         }
         surpriseInfo.setText("<html><div dir='rtl' style='width:250px'>"
-                + Dialogs.escape(text).replace("\n", "<br>") + "</div></html>");
+                + Dialogs.escape(text).replace("\n","<br>") + "</div></html>");
         surpriseInfo.setToolTipText(text);
         surpriseCard.setVisible(true);
     }
@@ -437,10 +576,10 @@ public final class GameBoardView extends JPanel implements GameListener {
     /** The roll text column: step die result, then the multiplier lines when there are any. */
     private JComponent rollInfoColumn() {
         JPanel column = new JPanel();
-        column.setLayout(new BoxLayout(column, BoxLayout.PAGE_AXIS));
+        column.setLayout(new BoxLayout(column,BoxLayout.PAGE_AXIS));
         column.setOpaque(false);
         column.add(Box.createVerticalGlue());
-        for (JLabel label : List.of(rollInfo, multiplierInfo, trackStepsInfo)) {
+        for (JLabel label : List.of(rollInfo,multiplierInfo,trackStepsInfo)) {
             label.setForeground(Theme.KOALA_MUTED);
             label.setHorizontalAlignment(SwingConstants.RIGHT);
             label.setAlignmentX(Component.RIGHT_ALIGNMENT);
@@ -470,7 +609,7 @@ public final class GameBoardView extends JPanel implements GameListener {
      * Shows the multiplier die when the next throw has one, or keeps showing the last
      * multiplier result until the next roll. Hidden at Easy outside the UltraBoost surprise.
      */
-    private void updateMultiplierDie(GameState state, DiceRoll latest) {
+    private void updateMultiplierDie(GameState state,DiceRoll latest) {
         MultiplierDie upcoming = state.phase() == GameState.Phase.WAITING_FOR_ROLL
                 ? state.nextThrowMultiplier() : MultiplierDie.NONE;
         MultiplierDie shown = upcoming != MultiplierDie.NONE ? upcoming
@@ -480,7 +619,7 @@ public final class GameBoardView extends JPanel implements GameListener {
         if (shown == MultiplierDie.NONE) return;
         multiplierCaption.setText(shown.displayName() + " (1-" + shown.faces() + ")");
         multiplierCaption.setForeground(multiplierTint(shown).darker().darker());
-        multiplierDie.setKind(shown.faces(), multiplierTint(shown));
+        multiplierDie.setKind(shown.faces(),multiplierTint(shown));
         multiplierDie.setToolTipText("קוביית " + shown.displayName());
         boolean sameDieAsLatest = latest != null && latest.multiplierDie() == shown;
         multiplierDie.setValue(sameDieAsLatest ? latest.multiplierValue() : 0);
@@ -488,23 +627,23 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     /** Boost and UltraBoost get their own face colours so players can tell them apart. */
     private static Color multiplierTint(MultiplierDie die) {
-        return die == MultiplierDie.BOOST ? new Color(255, 196, 120) : new Color(190, 150, 255);
+        return die == MultiplierDie.BOOST ? new Color(255,196,120) : new Color(190,150,255);
     }
 
     /** A die with its name centered under it. */
-    private static JPanel captionedDie(DieFace face, JLabel caption) {
-        JPanel column = new JPanel(new BorderLayout(0, 2));
+    private static JPanel captionedDie(DieFace face,JLabel caption) {
+        JPanel column = new JPanel(new BorderLayout(0,2));
         column.setOpaque(false);
         caption.setHorizontalAlignment(SwingConstants.CENTER);
         if (caption.getForeground().equals(Theme.INK)) caption.setForeground(Theme.KOALA_MUTED);
-        column.add(face, BorderLayout.CENTER);
-        column.add(caption, BorderLayout.SOUTH);
+        column.add(face,BorderLayout.CENTER);
+        column.add(caption,BorderLayout.SOUTH);
         return column;
     }
 
     /** Formats recent game events with the newest message first. */
     private static String buildLogText(GameState state) {
-        return String.join("\n", state.recentLog());
+        return String.join("\n",state.recentLog());
     }
 
     /** Plays the dice animation before requesting a roll from the Controller. */
@@ -536,40 +675,40 @@ public final class GameBoardView extends JPanel implements GameListener {
         playersList.removeAll();
         for (Player player : state.players()) {
             boolean active = player == state.currentPlayer();
-            JPanel row = roundedPanel(new BorderLayout(0, 3), active ? Theme.softColorOf(player.color()) : Theme.KOALA_ROW_BACKGROUND, active ? Theme.colorOf(player.color()) : Theme.KOALA_BORDER);
-            row.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-            JPanel rowTop = new JPanel(new BorderLayout(4, 0));
+            JPanel row = roundedPanel(new BorderLayout(0,3),active ? Theme.softColorOf(player.color()) : Theme.KOALA_ROW_BACKGROUND,active ? Theme.colorOf(player.color()) : Theme.KOALA_BORDER);
+            row.setBorder(BorderFactory.createEmptyBorder(3,8,3,8));
+            JPanel rowTop = new JPanel(new BorderLayout(4,0));
             rowTop.setOpaque(false);
             String nameText = player.name() + (player.isFinished() ? "  |  מקום " + player.rank() : "")
                     + (state.losesNextTurn(player) ? "  |  מפסיד/ה תור" : "");
-            JLabel name = Theme.label(nameText, 13, active);
-            name.setIcon(KoalaPiecePainter.icon(player.color(), 20));
+            JLabel name = Theme.label(nameText,13,active);
+            name.setIcon(KoalaPiecePainter.icon(player.color(),20));
             name.setIconTextGap(6);
             name.setHorizontalAlignment(SwingConstants.RIGHT);
             name.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-            rowTop.add(name, BorderLayout.EAST);
+            rowTop.add(name,BorderLayout.EAST);
             int finished = state.finishedPieceCount(player);
-            JLabel counter = Theme.label(finished + "/" + GameRules.PIECES_PER_PLAYER + " בבית", 12, false);
+            JLabel counter = Theme.label(finished + "/" + GameRules.PIECES_PER_PLAYER + " בבית",12,false);
             counter.setForeground(Theme.KOALA_MUTED);
-            rowTop.add(counter, BorderLayout.WEST);
-            row.add(rowTop, BorderLayout.CENTER);
-            JProgressBar progress = new JProgressBar(0, GameRules.PIECES_PER_PLAYER);
+            rowTop.add(counter,BorderLayout.WEST);
+            row.add(rowTop,BorderLayout.CENTER);
+            JProgressBar progress = new JProgressBar(0,GameRules.PIECES_PER_PLAYER);
             progress.setValue(finished);
             progress.setForeground(Theme.colorOf(player.color()));
-            progress.setBackground(new Color(226, 233, 227));
+            progress.setBackground(new Color(226,233,227));
             progress.setBorderPainted(false);
-            progress.setPreferredSize(new Dimension(10, 5));
-            row.add(progress, BorderLayout.SOUTH);
+            progress.setPreferredSize(new Dimension(10,5));
+            row.add(progress,BorderLayout.SOUTH);
             JPanel shiftedRow = new JPanel(new BorderLayout());
             shiftedRow.setOpaque(false);
-            shiftedRow.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
-            shiftedRow.add(row, BorderLayout.CENTER);
+            shiftedRow.setBorder(BorderFactory.createEmptyBorder(0,5,0,5));
+            shiftedRow.add(row,BorderLayout.CENTER);
             playersList.add(shiftedRow);
         }
         int height = 52 + state.players().size() * 43;
-        playersCard.setMinimumSize(new Dimension(0, height));
-        playersCard.setPreferredSize(new Dimension(320, height));
-        playersCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        playersCard.setMinimumSize(new Dimension(0,height));
+        playersCard.setPreferredSize(new Dimension(320,height));
+        playersCard.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
         playersCard.revalidate();
         playersList.revalidate();
         playersList.repaint();
@@ -605,4 +744,3 @@ public final class GameBoardView extends JPanel implements GameListener {
         canvas.stopEffects();
     }
 }
-
