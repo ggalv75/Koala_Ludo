@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -65,5 +66,46 @@ class HistoryViewTest {
             TestComponents.button(view, "history-back").doClick(0);
             assertEquals(1, calls.get());
         });
+    }
+
+    @Test
+    void subtitleSaysTheGamesAreFromThisComputerAndCountsThem() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            HistoryView view = new HistoryView(List.of(entry(2, "Gal", "Dor"), entry(1, "A", "B")), null, () -> { });
+            JLabel subtitle = label(view, "history-subtitle");
+            assertTrue(subtitle.getText().startsWith(HistoryView.SUBTITLE));
+            assertTrue(subtitle.getText().contains("במחשב הזה"));
+            assertTrue(subtitle.getText().endsWith("2 משחקים"));
+        });
+    }
+
+    @Test
+    void oneGameIsCountedInWords() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            HistoryView view = new HistoryView(List.of(entry(1, "Gal", "Dor")), null, () -> { });
+            assertTrue(label(view, "history-subtitle").getText().endsWith("משחק אחד"));
+        });
+    }
+
+    @Test
+    void noticeAboutDamagedRowsIsShownAboveTheGames() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            HistoryView view = new HistoryView(List.of(entry(1, "Gal", "Dor")),
+                    "שורה פגומה אחת בקובץ ההיסטוריה לא הוצגה.", () -> { });
+            assertEquals(1, view.rowCount());
+            assertEquals("שורה פגומה אחת בקובץ ההיסטוריה לא הוצגה.", view.messageText());
+        });
+    }
+
+    private static JLabel label(java.awt.Container root, String name) {
+        for (java.awt.Component child : root.getComponents()) {
+            if (child instanceof JLabel found && name.equals(found.getName())) return found;
+            if (child instanceof java.awt.Container container) {
+                JLabel found = label(container, name);
+                if (found != null) return found;
+            }
+        }
+        if (root instanceof HistoryView) fail("No label named " + name);
+        return null;
     }
 }

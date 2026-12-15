@@ -3,9 +3,11 @@ package Model;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
@@ -23,23 +25,39 @@ import java.util.Optional;
  * Rows are only appended, so earlier games are never changed. Values that contain a comma,
  * a quote or a line break are quoted by the usual CSV rules (RFC 4180).
  *
- * <p>The file path is given to the constructor, so tests use a temporary file and the game
- * uses the folder of the runnable JAR, without paths of the development computer (NFR-07).
+ * <p>The file path is given to the constructor, so tests use a temporary file. The game keeps
+ * the file in the user's own data folder ({@code ~/.koala-ludo/history}), next to the question
+ * database, so every computer has its own history: copying or sharing the JAR (or a ZIP of its
+ * folder) never carries the games of another computer, and nothing depends on paths of the
+ * development computer (NFR-07).
  */
 public final class GameHistoryRepository {
-    /** File name used next to the runnable JAR. */
+    /** Name of the history file. */
     public static final String FILE_NAME = "game_history.csv";
 
+    /** Sub-folder of the application data folder that holds the history file. */
+    public static final String FOLDER_NAME = "history";
+
+    /** Application data folder inside the user's home folder (the same one the database uses). */
+    public static final String APP_FOLDER_NAME = ".koala-ludo";
+
     /**
-     * FR-51: the header row of the course schema, with the field names exactly as the template
-     * writes them, including the value formats in the timestamp and game_duration names.
+     * FR-51: the header row of the course template file (History-DataBase Template - Game.csv),
+     * with the field names exactly as the template writes them, including "4rd_place_name" and
+     * the value formats inside the timestamp and game_duration names.
      */
     public static final List<String> HEADER = List.of("gameID", "difficulty", "timestamp(DD/MM/YYYY; HH:MM:SS)",
-            "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name", "game_duration - HH:MM:SS");
+            "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name", "game_duration(HH:MM:SS)");
 
-    /** Header written by the first iteration 3 build; still read, so older files keep working. */
-    static final List<String> SHORT_HEADER = List.of("gameID", "difficulty", "timestamp",
-            "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name", "game_duration");
+    /**
+     * Headers written by earlier iteration 3 builds (the short names, then "game_duration - HH:MM:SS").
+     * They are still read, so a history file made by an older build keeps working.
+     */
+    static final List<List<String>> OLDER_HEADERS = List.of(
+            List.of("gameID", "difficulty", "timestamp",
+                    "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name", "game_duration"),
+            List.of("gameID", "difficulty", "timestamp(DD/MM/YYYY; HH:MM:SS)",
+                    "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name", "game_duration - HH:MM:SS"));
 
     /** Byte order mark, so Excel opens the Hebrew names in UTF-8. Ignored when reading. */
     private static final String BOM = "﻿";
@@ -51,13 +69,113 @@ public final class GameHistoryRepository {
         this.file = Objects.requireNonNull(file, "file");
     }
 
-    /** The history file next to the running JAR (or the working folder when run from the IDE). */
+    /**
+     * The history of this computer: {@code ~/.koala-ludo/history/game_history.csv}. The place does
+     * not depend on where the JAR is or on the working folder of the IDE.
+     */
     public static GameHistoryRepository atDefaultLocation() {
-        return new GameHistoryRepository(defaultFolder().resolve(FILE_NAME));
+        return inAppFolder(Path.of(System.getProperty("user.home"), APP_FOLDER_NAME));
+    }
+
+    /**
+     * The history inside the given application data folder ({@code <folder>/history/game_history.csv}).
+     * The game passes the folder of its database, so the questions and the history of a computer
+     * are kept together.
+     */
+    public static GameHistoryRepository inAppFolder(Path appFolder) {
+        Objects.requireNonNull(appFolder, "appFolder");
+        return new GameHistoryRepository(appFolder.resolve(FOLDER_NAME).resolve(FILE_NAME));
     }
 
     /** Where this repository reads and writes. */
     public Path file() { return file; }
+
+    /** Name the old file gets after its games were moved, so it is never imported a second time. */
+    public static final String MIGRATED_SUFFIX = ".migrated";
+
+    /**
+     * Where builds before the per-computer history kept the file: next to the running JAR, and the
+     * working folder (the project folder when the game runs from Eclipse). Missing files are skipped
+     * by {@link #importLegacyHistory(List)}.
+     */
+    public static List<Path> legacyLocations() {
+        List<Path> locations = new ArrayList<>();
+        try {
+            Path code = Paths.get(GameHistoryRepository.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            if (Files.isRegularFile(code) && code.getParent() != null) locations.add(code.getParent().resolve(FILE_NAME));
+        } catch (URISyntaxException | RuntimeException error) {
+            // No JAR folder is known; the working folder is still checked.
+        }
+        Path working = Paths.get(System.getProperty("user.dir")).resolve(FILE_NAME);
+        if (!locations.contains(working)) locations.add(working);
+        return List.copyOf(locations);
+    }
+
+    /**
+     * One-time move of the games saved by an older build, so updating the game does not lose them.
+     *
+     * <p>It runs only while this computer has no history of its own yet. The first candidate that is
+     * a Koala history file (its first row is the schema header, or a header of an older build) and
+     * holds at least one game is copied here: the rows are kept exactly as they are, including their
+     * ids, and the header becomes the current template header. The old file is then renamed to
+     * {@code game_history.csv.migrated}, so a copy of that folder (for example in a ZIP for another
+     * computer) does not bring these games along. If renaming is not allowed, the copy is still kept.
+     * Once this computer has its own file, nothing is imported again, so the histories of different
+     * computers stay separate.
+     *
+     * @param candidates old file locations, in order of preference ({@link #legacyLocations()})
+     * @return the file the games came from, or empty when nothing was imported
+     * @throws IOException when an old file cannot be read or the new file cannot be written
+     */
+    public synchronized Optional<Path> importLegacyHistory(List<Path> candidates) throws IOException {
+        Objects.requireNonNull(candidates, "candidates");
+        if (Files.exists(file) && Files.size(file) > 0) return Optional.empty();
+        Path target = file.toAbsolutePath().normalize();
+        for (Path candidate : candidates) {
+            if (candidate == null || !Files.isRegularFile(candidate)) continue;
+            Path legacy = candidate.toAbsolutePath().normalize();
+            if (legacy.equals(target)) continue;
+            List<String> lines = Files.readAllLines(legacy, StandardCharsets.UTF_8);
+            if (lines.isEmpty()) continue;
+            String first = lines.get(0).startsWith(BOM) ? lines.get(0).substring(1) : lines.get(0);
+            if (!isHeader(first)) continue; // not a Koala history file
+            List<String> rows = lines.subList(1, lines.size()).stream().filter(row -> !row.isBlank()).toList();
+            if (rows.isEmpty()) continue;
+            writeNewFile(rows);
+            markMigrated(legacy);
+            return Optional.of(legacy);
+        }
+        return Optional.empty();
+    }
+
+    /** Write the template header and the rows to a temporary file, then move it into place. */
+    private void writeNewFile(List<String> rows) throws IOException {
+        Path folder = file.toAbsolutePath().getParent();
+        if (folder != null) Files.createDirectories(folder);
+        StringBuilder text = new StringBuilder(BOM).append(String.join(",", HEADER)).append(System.lineSeparator());
+        for (String row : rows) text.append(row).append(System.lineSeparator());
+        Path temporary = Files.createTempFile(folder, "game_history", ".tmp");
+        try {
+            Files.writeString(temporary, text, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException error) {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    /** Rename the old file after its games were moved; a read-only folder only skips the rename. */
+    private static void markMigrated(Path legacy) {
+        try {
+            Files.move(legacy, legacy.resolveSibling(legacy.getFileName() + MIGRATED_SUFFIX),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException error) {
+            // The games are already copied; leaving the old file in place is harmless here.
+        }
+    }
 
     /** Result of reading the file: the valid games, newest first, and how many rows were damaged. */
     public record LoadResult(List<GameHistoryEntry> entries, int skippedRows) {
@@ -214,10 +332,10 @@ public final class GameHistoryRepository {
         return rows;
     }
 
-    /** True when the row is the schema header (or the short header of older files). */
+    /** True when the row is the schema header (or the header of a file made by an older build). */
     private static boolean isHeader(String line) {
         return splitCsvLine(line).map(fields -> fields.stream().map(String::trim).toList())
-                .map(fields -> fields.equals(HEADER) || fields.equals(SHORT_HEADER))
+                .map(fields -> fields.equals(HEADER) || OLDER_HEADERS.contains(fields))
                 .orElse(false);
     }
 
@@ -243,17 +361,5 @@ public final class GameHistoryRepository {
     private boolean endsWithLineBreak() throws IOException {
         byte[] bytes = Files.readAllBytes(file);
         return bytes.length == 0 || bytes[bytes.length - 1] == '\n';
-    }
-
-    /** Folder of the runnable JAR; the working folder when the classes are not in a JAR. */
-    private static Path defaultFolder() {
-        Path workingFolder = Paths.get(System.getProperty("user.dir"));
-        try {
-            Path code = Paths.get(GameHistoryRepository.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            if (Files.isRegularFile(code) && code.getParent() != null) return code.getParent();
-        } catch (URISyntaxException | RuntimeException error) {
-            // Fall back to the working folder.
-        }
-        return workingFolder;
     }
 }
