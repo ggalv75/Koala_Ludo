@@ -117,49 +117,20 @@ public final class AdminLoginDialog extends JDialog {
 
     /** Fields, error line and buttons. */
     private JPanel buildContent() {
-        JPanel content = new JPanel(new BorderLayout(0, 12));
-        content.setBackground(Color.WHITE);
-        content.setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
-
-        JLabel title = Theme.label("ניהול שאלות - כניסת מנהל", 20, true);
-        title.setForeground(Theme.KOALA_TEXT);
-        title.setHorizontalAlignment(SwingConstants.CENTER);
-        content.add(title, BorderLayout.NORTH);
-
+        AdminForm form = new AdminForm("כניסת מנהל", "הזינו את פרטי החשבון לניהול מאגר השאלות");
         username.setName("admin-username");
         password.setName("admin-password");
-        password.setFont(Theme.font(15, false));
-        password.setBorder(username.getBorder());
-        username.setColumns(18);
-        password.setColumns(18);
         error.setName("admin-error");
-
-        JPanel fields = new JPanel(new GridLayout(0, 1, 0, 6));
-        fields.setOpaque(false);
-        fields.add(Theme.label("שם משתמש", 14, true));
-        fields.add(username);
-        fields.add(Theme.label("סיסמה", 14, true));
-        fields.add(password);
-        fields.add(error);
-        content.add(fields, BorderLayout.CENTER);
-
+        form.field("שם משתמש", username);
+        form.field("סיסמה", password);
         JButton login = Theme.button("כניסה", true);
         login.setName("admin-login");
-        login.setBackground(Theme.KOALA_PRIMARY);
-        login.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.KOALA_PRIMARY_DARK),
-                BorderFactory.createEmptyBorder(8, 22, 8, 22)));
         JButton cancel = Theme.button("ביטול", false);
         cancel.setName("admin-cancel");
         login.addActionListener(e -> submit());
         cancel.addActionListener(e -> dispose());
         getRootPane().setDefaultButton(login);
-
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
-        buttons.setOpaque(false);
-        buttons.add(login);
-        buttons.add(cancel);
-        content.add(buttons, BorderLayout.SOUTH);
-        return content;
+        form.actions(error, login, cancel);
+        return form;
     }
 }

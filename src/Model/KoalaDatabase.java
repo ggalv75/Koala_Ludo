@@ -145,6 +145,9 @@ public final class KoalaDatabase implements AutoCloseable {
                         question_id INTEGER
                     )
                     """);
+            // NULL marks an installation predating per-question versions.
+            statement.executeUpdate("ALTER TABLE seed_questions ADD COLUMN IF NOT EXISTS source_hash VARCHAR(64)");
+            statement.executeUpdate("ALTER TABLE seed_questions ADD COLUMN IF NOT EXISTS admin_edited BOOLEAN DEFAULT FALSE NOT NULL");
         }
     }
 

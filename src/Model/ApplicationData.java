@@ -36,7 +36,7 @@ public static ApplicationData openDefault() throws IOException, SQLException {
     return open(Path.of(System.getProperty("user.home"), ".koala-ludo"));
 }
 
-/** The bundled bank is a validated seed; existing database content is never overwritten. */
+/** The bundled bank is a validated seed; local changes are preserved. */
 public static ApplicationData open(Path directory) throws IOException, SQLException {
     return openInternal(directory, null);
 }
@@ -68,7 +68,7 @@ private static ApplicationData openInternal(Path directory, QuestionRepository s
             questions.importOnce(bank);
             questions.applySeedUpdates(bank, fingerprint);
         } else if (seed != null || questions.seedUpdateNeeded(fingerprint)) {
-            applyNewSeedQuestions(questions, seed, fingerprint);
+            synchronizeSeedQuestions(questions, seed, fingerprint);
         }
         ApplicationData data = new ApplicationData(root, database, questions);
         data.loadQuestionBank();
@@ -84,10 +84,10 @@ private static ApplicationData openInternal(Path directory, QuestionRepository s
 }
 
 /**
- * Adds only seed questions that this database has not received before.
+ * Imports new questions and revises unmodified originals.
  * Existing edits and deletions are preserved.
  */
-private static void applyNewSeedQuestions(DatabaseQuestionRepository questions,
+private static void synchronizeSeedQuestions(DatabaseQuestionRepository questions,
                                           QuestionRepository seed, String fingerprint)
         throws IOException, SQLException {
     QuestionRepository bank = seed == null

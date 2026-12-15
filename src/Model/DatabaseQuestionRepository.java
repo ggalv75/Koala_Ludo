@@ -23,7 +23,7 @@ public final class DatabaseQuestionRepository {
     private static final String IMPORT_MARKER = "questions-seed-v1";
 
     /** SHA-256 of the bundled questions.json that was last applied. */
-    private static final String SEED_FINGERPRINT = "questions-seed-fingerprint";
+    private static final String SEED_FINGERPRINT = "questions-seed-fingerprint-v2";
 
     private static final String FIELDS =
             "topic, question_text, question_level, "
@@ -148,6 +148,7 @@ public final class DatabaseQuestionRepository {
                 // The first import keeps seed ids, so each seed id maps to itself.
                 for (Question question : source) {
                     recordSeed(connection, question.id(), question.id());
+                    rememberSource(connection, question.id(), sourceHash(draftOf(seed, question)));
                 }
 
                 try (PreparedStatement marker =
@@ -180,7 +181,7 @@ public final class DatabaseQuestionRepository {
 
     /**
      * True when the bundled bank differs from the one this database
-     * last received. Reads no answers, so the seed key is not needed.
+     * last received. The v2 key forces one pass even if the old importer already saw this file.
      */
     synchronized boolean seedUpdateNeeded(String fingerprint)
             throws SQLException {
@@ -202,15 +203,11 @@ public final class DatabaseQuestionRepository {
     }
 
     /**
-     * Adds seed questions this database has not received yet.
-     *
-     * Never updates or deletes an existing row: after the first import
-     * the questions belong to the administrator. A seed question the
-     * administrator deleted is not added again. New questions get ids
-     * from the database, so they never collide with questions the
-     * administrator added.
-     *
-     * Everything commits together. Returns the number of added questions.
+     * Adds new source ids and refreshes only mapped, unchanged originals.
+     * Missing rows are tombstones. A source id need not equal the local id.
+     * The method still returns only the number of insertions.
+     * If the resulting bank lacks a difficulty, roll back the whole revision
+     * and return zero. Keep the old fingerprint so a later launch can retry.
      * fingerprint may be null (tests with an explicit seed).
      */
     public synchronized int applySeedUpdates(
@@ -242,17 +239,14 @@ public final class DatabaseQuestionRepository {
                                      Statement.RETURN_GENERATED_KEYS)) {
 
                     for (Question question : seed.findAll()) {
+                        QuestionDraft incoming = draftOf(seed, question);
+                        String hash = sourceHash(incoming);
                         if (applied.contains(question.id())) {
+                            refreshOriginal(connection, question.id(), incoming, hash);
                             continue;
                         }
 
-                        bind(insert, new QuestionDraft(
-                                question.topic(),
-                                question.text(),
-                                question.options(),
-                                question.level(),
-                                correctIndex(seed, question.id())), 1);
-
+                        bind(insert, incoming, 1);
                         insert.executeUpdate();
 
                         try (ResultSet keys = insert.getGeneratedKeys()) {
@@ -263,10 +257,18 @@ public final class DatabaseQuestionRepository {
 
                             recordSeed(connection,
                                     question.id(), keys.getInt(1));
+                            rememberSource(connection, question.id(), hash);
                         }
 
                         added++;
                     }
+                }
+
+                // Check the final state, including any new replacement questions.
+                // A separate connection would only see the old committed bank.
+                if (!hasEveryDifficulty(connection)) {
+                    connection.rollback();
+                    return 0;
                 }
 
                 if (fingerprint != null) {
@@ -296,6 +298,18 @@ public final class DatabaseQuestionRepository {
                 throw error;
             }
         }
+    }
+
+    private static boolean hasEveryDifficulty(Connection connection) throws SQLException {
+        var missing = java.util.EnumSet.allOf(QuestionLevel.class);
+        try (Statement statement = connection.createStatement();
+             ResultSet levels = statement.executeQuery(
+                     "SELECT DISTINCT question_level FROM questions")) {
+            while (levels.next()) {
+                missing.remove(QuestionLevel.valueOf(levels.getString(1)));
+            }
+        }
+        return missing.isEmpty();
     }
 
     /**
@@ -442,13 +456,92 @@ public final class DatabaseQuestionRepository {
         }
     }
 
-    synchronized void update(int id, QuestionDraft draft)
-            throws SQLException {
+    private static QuestionDraft draftOf(QuestionRepository bank, Question q) {
+        return new QuestionDraft(q.topic(), q.text(), q.options(), q.level(), correctIndex(bank, q.id()));
+    }
 
+    // Length-prefixed UTF-8 avoids delimiter collisions in multiline questions.
+    private static String sourceHash(QuestionDraft draft) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            List<String> values = new ArrayList<>(List.of(draft.topic(), draft.text(), draft.level().name()));
+            values.addAll(draft.options());
+            values.add(Integer.toString(draft.correctIndex()));
+            for (String value : values) {
+                byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.length).array());
+                digest.update(bytes);
+            }
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void rememberSource(Connection c, int sourceId, String hash) throws SQLException {
+        try (PreparedStatement statement = c.prepareStatement(
+                "UPDATE seed_questions SET source_hash=? WHERE seed_id=?")) {
+            statement.setString(1, hash);
+            statement.setInt(2, sourceId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void refreshOriginal(Connection c, int sourceId, QuestionDraft next,
+                                        String nextHash) throws SQLException {
+        // An inner join skips deleted rows and local additions.
+        try (PreparedStatement query = c.prepareStatement("""
+                SELECT q.*, s.source_hash FROM seed_questions s
+                JOIN questions q ON q.id=s.question_id
+                WHERE s.seed_id=? AND s.admin_edited=FALSE FOR UPDATE
+                """)) {
+            query.setInt(1, sourceId);
+            try (ResultSet rows = query.executeQuery()) {
+                if (!rows.next()) return;
+                Entry local = readEntry(rows);
+                String actual = sourceHash(local.draft());
+                String previous = rows.getString("source_hash");
+                if (previous == null) {
+                    if (!LegacySeed.matches(sourceId, actual)) {
+                        markEdited(c, local.id());
+                        return;
+                    }
+                } else if (!previous.equals(actual)) {
+                    markEdited(c, local.id());
+                    return;
+                }
+                if (!actual.equals(nextHash)) writeQuestion(c, local.id(), next);
+                if (!nextHash.equals(previous)) rememberSource(c, sourceId, nextHash);
+            }
+        }
+    }
+
+    private static void markEdited(Connection c, int id) throws SQLException {
+        try (PreparedStatement change = c.prepareStatement(
+                "UPDATE seed_questions SET admin_edited=TRUE WHERE question_id=?")) {
+            change.setInt(1, id);
+            change.executeUpdate();
+        }
+    }
+
+    synchronized void update(int id, QuestionDraft draft) throws SQLException {
         Objects.requireNonNull(draft, "draft");
+        try (Connection c = database.openConnection()) {
+            c.setAutoCommit(false);
+            try {
+                writeQuestion(c, id, draft);
+                markEdited(c, id);
+                c.commit();
+            } catch (SQLException | RuntimeException error) {
+                try { c.rollback(); } catch (SQLException failure) { error.addSuppressed(failure); }
+                throw error;
+            }
+        }
+    }
 
-        try (Connection connection = database.openConnection();
-             PreparedStatement update = connection.prepareStatement("""
+    private static void writeQuestion(Connection connection, int id, QuestionDraft draft)
+            throws SQLException {
+        try (PreparedStatement update = connection.prepareStatement("""
                      UPDATE questions
                      SET topic = ?,
                          question_text = ?,
