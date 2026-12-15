@@ -206,7 +206,8 @@ public final class DatabaseQuestionRepository {
      * Adds new source ids and refreshes only mapped, unchanged originals.
      * Missing rows are tombstones. A source id need not equal the local id.
      * The method still returns only the number of insertions.
-     * Everything commits together. Returns the number of added questions.
+     * If the resulting bank lacks a difficulty, roll back the whole revision
+     * and return zero. Keep the old fingerprint so a later launch can retry.
      * fingerprint may be null (tests with an explicit seed).
      */
     public synchronized int applySeedUpdates(
@@ -263,6 +264,13 @@ public final class DatabaseQuestionRepository {
                     }
                 }
 
+                // Check the final state, including any new replacement questions.
+                // A separate connection would only see the old committed bank.
+                if (!hasEveryDifficulty(connection)) {
+                    connection.rollback();
+                    return 0;
+                }
+
                 if (fingerprint != null) {
                     try (PreparedStatement marker =
                                  connection.prepareStatement(
@@ -290,6 +298,18 @@ public final class DatabaseQuestionRepository {
                 throw error;
             }
         }
+    }
+
+    private static boolean hasEveryDifficulty(Connection connection) throws SQLException {
+        var missing = java.util.EnumSet.allOf(QuestionLevel.class);
+        try (Statement statement = connection.createStatement();
+             ResultSet levels = statement.executeQuery(
+                     "SELECT DISTINCT question_level FROM questions")) {
+            while (levels.next()) {
+                missing.remove(QuestionLevel.valueOf(levels.getString(1)));
+            }
+        }
+        return missing.isEmpty();
     }
 
     /**
