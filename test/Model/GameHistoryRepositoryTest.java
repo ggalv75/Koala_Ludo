@@ -178,15 +178,19 @@ class GameHistoryRepositoryTest {
         assertEquals(2, lines.size());
     }
 
+    /** Also WB-06-TC06: checks the whole expected output of the test case, not only the row count. */
     @Test
     void ut13_fileWithoutFinalLineBreakDoesNotJoinRows() throws IOException {
-        Files.writeString(file, HEADER_LINE + "\n1,easy,01/12/2026;10:00:00,A,B,,,00:10:00",
-                StandardCharsets.UTF_8);
+        String gameOne = "1,easy,01/12/2026;10:00:00,A,B,,,00:10:00";
+        Files.writeString(file, HEADER_LINE + "\n" + gameOne, StandardCharsets.UTF_8);
 
-        repository.save(twoPlayers());
+        GameHistoryEntry saved = repository.save(twoPlayers());
 
+        assertEquals(2, saved.gameId());
+        assertEquals(List.of(HEADER_LINE, gameOne, "2,easy,07/12/2026;21:05:09,Gal,Dor,,,00:12:34"),
+                Files.readAllLines(file, StandardCharsets.UTF_8));
         GameHistoryRepository.LoadResult loaded = repository.loadAll();
-        assertEquals(2, loaded.entries().size());
+        assertEquals(List.of(2, 1), loaded.entries().stream().map(GameHistoryEntry::gameId).toList());
         assertEquals(0, loaded.skippedRows());
     }
 
