@@ -12,6 +12,8 @@ import java.util.function.Predicate;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
@@ -34,6 +36,8 @@ class QuestionDialogTest {
     private static final Rectangle LAPTOP = new Rectangle(0, 0, 1366, 728);
     /** A 1920x1080 screen at 150% scaling, without the task bar. */
     private static final Rectangle SMALL = new Rectangle(0, 0, 1280, 680);
+    /** A very small screen (the case in the review of PR #40). */
+    private static final Rectangle TINY = new Rectangle(0, 0, 800, 560);
 
     private final List<QuestionDialog> opened = new ArrayList<>();
 
@@ -145,6 +149,85 @@ class QuestionDialogTest {
     void oneStepIsWrittenInWords() {
         assertEquals("צעד אחד", QuestionDialog.stepsText(1));
         assertEquals("3 צעדים", QuestionDialog.stepsText(3));
+    }
+
+    @Test
+    void longAnswersOnATinyScreenAreShownInFullAndTheLastOneCanBeConfirmed() throws Exception {
+        String sentence = "זוהי שאלה ארוכה מאוד שנכתבה באשף השאלות כדי לבדוק מה קורה כשהטקסט חורג מהמסגרת.";
+        String answer = repeat("תשובה ארוכה במיוחד שממשיכה על פני כמה שורות, כולל English words ו־(true, false).", 8);
+        Question wizardQuestion = question(repeat(sentence, 25), answer, answer, "קצר", answer + " סוף התשובה האחרונה");
+        SwingUtilities.invokeAndWait(() -> {
+            QuestionDialog dialog = dialog(wizardQuestion, TINY);
+            dialog.validate();
+            assertTrue(dialog.isScrolling());
+            assertTrue(dialog.getHeight() <= TINY.height);
+
+            assertEveryTextIsShownInFull(dialog);
+            JScrollPane scroll = find(dialog, JScrollPane.class, c -> QuestionDialog.BODY_SCROLL_NAME.equals(c.getName()));
+            assertTrue(scroll.getViewport().getView().getWidth() <= scroll.getViewport().getWidth(),
+                    "nothing is hidden at the sides");
+
+            JScrollBar bar = scroll.getVerticalScrollBar();
+            bar.setValue(bar.getMaximum());
+            JTextArea last = lastText(dialog);
+            assertTrue(last.getText().endsWith("סוף התשובה האחרונה"));
+            Rectangle lastInView = SwingUtilities.convertRectangle(last.getParent(), last.getBounds(),
+                    scroll.getViewport().getView());
+            assertTrue(scroll.getViewport().getViewRect().contains(lastInView),
+                    "after scrolling down the whole last answer is visible");
+
+            dialog.choose(3);
+            dialog.confirmButton().doClick(0);
+            assertEquals(3, dialog.selectedIndex());
+            assertFalse(dialog.isDisplayable(), "confirming closes the window");
+        });
+    }
+
+    @Test
+    void everyBankQuestionIsShownInFullOnATinyScreen() throws Exception {
+        List<Question> bank = QuestionRepository.fromResources().findAll();
+        SwingUtilities.invokeAndWait(() -> {
+            for (Question question : bank) {
+                QuestionDialog dialog = dialog(question, TINY);
+                dialog.validate();
+                assertTrue(dialog.getHeight() <= TINY.height, "question " + question.id() + " is too tall");
+                assertEveryTextIsShownInFull(dialog);
+                dialog.dispose();
+            }
+        });
+    }
+
+    /** Every text area is at least as tall as its wrapped text needs at its real width. */
+    private static void assertEveryTextIsShownInFull(Container root) {
+        for (Component child : root.getComponents()) {
+            if (child instanceof JTextArea area) {
+                JTextArea copy = new JTextArea(area.getText());
+                copy.setFont(area.getFont());
+                copy.setLineWrap(true);
+                copy.setWrapStyleWord(area.getWrapStyleWord());
+                copy.setComponentOrientation(area.getComponentOrientation());
+                copy.setMargin(area.getMargin());
+                copy.setSize(area.getWidth(), 10_000);
+                int needed = copy.getPreferredSize().height;
+                assertTrue(area.getHeight() >= needed, "text is cut: needs " + needed + " but has "
+                        + area.getHeight() + ": " + area.getText().substring(0, Math.min(30, area.getText().length())));
+            } else if (child instanceof Container container) {
+                assertEveryTextIsShownInFull(container);
+            }
+        }
+    }
+
+    /** The last text area of the window, which is the text of the fourth answer. */
+    private static JTextArea lastText(Container root) {
+        JTextArea last = null;
+        for (Component child : root.getComponents()) {
+            if (child instanceof JTextArea area) last = area;
+            else if (child instanceof Container container) {
+                JTextArea inner = lastText(container);
+                if (inner != null) last = inner;
+            }
+        }
+        return last;
     }
 
     /** First component of the given type inside the container that matches the test. */

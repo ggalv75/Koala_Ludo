@@ -160,7 +160,8 @@ public final class QuestionDialog extends JDialog {
         int answerFont = Math.max(13, questionFont - 2);
         boolean compact = questionFont <= 16;
         int sidePad = 28;
-        int scrollBar = scrollHeight > 0 ? UIManager.getInt("ScrollBar.width") + 4 : 0;
+        // The real width of the scroll bar, so the body never gets wider than the visible area.
+        int scrollBar = scrollHeight > 0 ? scrollBarWidth() + 4 : 0;
         int innerWidth = width - 2 * sidePad - scrollBar;
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(BACKGROUND);
@@ -229,6 +230,13 @@ public final class QuestionDialog extends JDialog {
                     headerHeight + body.getPreferredSize().height + footerHeight));
         }
         return root;
+    }
+
+    /** Width of the scroll bar used for very long questions. */
+    private static int scrollBarWidth() {
+        JScrollBar bar = new JScrollBar(JScrollBar.VERTICAL);
+        bar.setUI(new KoalaScrollBarUI());
+        return bar.getPreferredSize().width;
     }
 
     /** Green title strip: whose question it is, the topic, the level and the step rule. */
@@ -574,14 +582,17 @@ public final class QuestionDialog extends JDialog {
             add(badgeHolder, BorderLayout.EAST);
 
             JTextArea answerText = makeWrappedText(QuestionText.directionalLines(answer), font, Font.PLAIN, INK);
-            int wrapWidth = width - 16 - 16 - badgeSize - gap - 4;
+            // Exactly the width the text gets in the card: measuring at another width can wrap the
+            // lines differently and cut the last line.
+            int wrapWidth = width - 16 - 16 - badgeSize - gap;
             int textHeight = measureText(answerText, wrapWidth);
             answerText.setPreferredSize(new Dimension(wrapWidth, textHeight));
             JPanel textHolder = new JPanel(new GridBagLayout());
             textHolder.setOpaque(false);
             GridBagConstraints c = new GridBagConstraints();
             c.weightx = 1;
-            c.fill = GridBagConstraints.HORIZONTAL;
+            c.fill = GridBagConstraints.NONE;
+            c.anchor = GridBagConstraints.EAST;
             textHolder.add(answerText, c);
             add(textHolder, BorderLayout.CENTER);
             int height = Math.max(compact ? 46 : 56, Math.max(textHeight, badgeSize) + inset * 2);
