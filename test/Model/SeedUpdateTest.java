@@ -137,4 +137,67 @@ class SeedUpdateTest {
             assertTrue(data.authentication().authenticate("admin", password.clone()));
         }
     }
+
+    private QuestionRepository revisedBank() throws Exception {
+        bank(40);
+        Path file = directory.resolve("bank-40.json");
+        Files.writeString(file, Files.readString(file).replace("seed ", "revised "));
+        return QuestionRepository.fromFile(file, new Random(0));
+    }
+
+    @Test
+    void sameIdsReceiveRevisionsOnlyOnce() throws Exception {
+        repository.importOnce(bank(40));
+        assertEquals(0, repository.applySeedUpdates(revisedBank(), "v2"));
+        assertTrue(texts().contains("revised 1"));
+        var snapshot = repository.findAll();
+        repository.applySeedUpdates(revisedBank(), "v2");
+        assertEquals(snapshot, repository.findAll());
+    }
+
+    @Test
+    void localEditsAndDeletionsSurviveMultipleRevisions() throws Exception {
+        repository.importOnce(bank(40));
+        repository.update(5, adminDraft("custom"));
+        repository.delete(7);
+        repository.applySeedUpdates(revisedBank(), "v2");
+        assertTrue(texts().contains("revised 6"));
+        repository.applySeedUpdates(bank(40), "v3");
+        assertEquals("custom", repository.findById(5).orElseThrow().draft().text());
+        assertTrue(repository.findById(7).isEmpty());
+        assertTrue(texts().contains("seed 6"));
+    }
+
+    @Test
+    void revisionUsesSourceMappingWhenLocalIdsCollide() throws Exception {
+        repository.importOnce(bank(36));
+        var local = repository.add(adminDraft("local"));
+        repository.applySeedUpdates(bank(40), "v2");
+        repository.applySeedUpdates(revisedBank(), "v3");
+        assertEquals(local, repository.findById(37).orElseThrow());
+        assertTrue(texts().contains("revised 37"));
+        assertEquals(41, texts().size());
+    }
+
+    @Test
+    void oldFingerprintDoesNotPreventMigrationAndUnknownContentIsProtected() throws Exception {
+        repository.importOnce(bank(40));
+        try (var c = database.openConnection(); var st = c.createStatement()) {
+            st.executeUpdate("UPDATE seed_questions SET source_hash=NULL");
+            st.executeUpdate("INSERT INTO app_metadata VALUES ('questions-seed-fingerprint','v2')");
+        }
+        assertTrue(repository.seedUpdateNeeded("v2"));
+        repository.applySeedUpdates(revisedBank(), "v2");
+        assertTrue(texts().contains("seed 1"));
+        assertFalse(repository.seedUpdateNeeded("v2"));
+    }
+
+    @Test
+    void evenAnExplicitSaveOfTheOriginalIsProtected() throws Exception {
+        repository.importOnce(bank(40));
+        var original = repository.findById(3).orElseThrow();
+        repository.update(3, original.draft());
+        repository.applySeedUpdates(revisedBank(), "v2");
+        assertEquals(original, repository.findById(3).orElseThrow());
+    }
 }
