@@ -1,7 +1,7 @@
 package Controller;
 
 import Model.QuestionManagementService;
-import View.QuestionDialog.QuestionManagementView;
+import View.QuestionManagementView;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;

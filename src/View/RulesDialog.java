@@ -2,6 +2,7 @@
 package View;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicScrollBarUI;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
@@ -126,11 +127,7 @@ public final class RulesDialog {
         JPanel cards = createRulesCards();
 
         // Scrollable content
-        JScrollPane scroll = new JScrollPane(cards, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(18);
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
+        JScrollPane scroll = createRulesScrollPane(cards);
         root.add(scroll, BorderLayout.CENTER);
 
         // Footer
@@ -163,6 +160,61 @@ public final class RulesDialog {
         });
         dialog.setLocationRelativeTo(parent);
         dialog.setVisible(true);
+    }
+
+    /** Same slim, rounded scroll bar as the question window, scoped to the rules dialog. */
+    static JScrollPane createRulesScrollPane(JPanel cards) {
+        JScrollPane scroll = new JScrollPane(cards,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.setWheelScrollingEnabled(true);
+
+        JScrollBar bar = scroll.getVerticalScrollBar();
+        bar.setUI(new RulesScrollBarUI());
+        bar.setUnitIncrement(18);
+        bar.setPreferredSize(new Dimension(13, 0));
+        return scroll;
+    }
+
+    private static final class RulesScrollBarUI extends BasicScrollBarUI {
+        @Override protected void configureScrollBarColors() {
+            thumbColor = new Color(160, 199, 177);
+            trackColor = PALE;
+        }
+
+        @Override protected JButton createDecreaseButton(int orientation) { return emptyButton(); }
+        @Override protected JButton createIncreaseButton(int orientation) { return emptyButton(); }
+
+        private static JButton emptyButton() {
+            JButton button = new JButton();
+            Dimension zero = new Dimension(0, 0);
+            button.setPreferredSize(zero);
+            button.setMinimumSize(zero);
+            button.setMaximumSize(zero);
+            button.setFocusable(false);
+            return button;
+        }
+
+        @Override protected Dimension getMinimumThumbSize() { return new Dimension(9, 28); }
+
+        @Override protected void paintThumb(Graphics graphics, JComponent component, Rectangle bounds) {
+            if (bounds.isEmpty() || !component.isEnabled()) return;
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(isDragging ? ACCENT : thumbColor);
+            g.fillRoundRect(bounds.x + 3, bounds.y + 2, Math.max(1, bounds.width - 6),
+                    Math.max(1, bounds.height - 4), 10, 10);
+            g.dispose();
+        }
+
+        @Override protected void paintTrack(Graphics graphics, JComponent component, Rectangle bounds) {
+            graphics.setColor(trackColor);
+            graphics.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+        }
     }
 
     /** Build every visible rules section in display order. Also usable by headless tests. */
