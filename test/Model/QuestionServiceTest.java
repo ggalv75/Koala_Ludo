@@ -3,16 +3,15 @@ package Model;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 /** Tests selection and one-time answer validation without exposing protected answer keys. */
 class QuestionServiceTest {
 
-    /** Load the 30-question JSON bank. */
+    /** Load the bundled bank. */
     private QuestionRepository repository() throws IOException {
-        return QuestionRepository.fromFile(Path.of("src", "questions.json"), new Random(42));
+        return QuestionRepository.fromResources(new Random(42));
     }
 
     /** FR-34: the selected question matches the requested difficulty. */

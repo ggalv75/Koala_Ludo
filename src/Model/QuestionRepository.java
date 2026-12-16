@@ -1,7 +1,6 @@
 package Model;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +18,6 @@ import java.util.Random;
 
 /** Immutable game question bank, loaded from JSON or a database snapshot. */
 public final class QuestionRepository {
-private static final String RESOURCE = "/questions.json";
 private final Map<Integer, Question> questions;
 private final Map<Integer, Integer> correctOptionIndexes;
 private final Map<QuestionLevel, List<Question>> byLevel;
@@ -37,12 +35,9 @@ private QuestionRepository(Map<Integer, Question> questions, Map<Integer, Intege
     this.byLevel = Collections.unmodifiableMap(grouped);
 }
 
-/** Read the bundled questions.json from the classpath, including when running inside a JAR. */
+/** Authenticate the packaged bank before parsing it in memory. */
 public static QuestionRepository fromResources(Random random) throws IOException {
-    try (InputStream stream = QuestionRepository.class.getResourceAsStream(RESOURCE)) {
-        if (stream == null) throw new IOException("Missing classpath resource: " + RESOURCE);
-        return read(stream.readAllBytes(), random);
-    }
+    return read(QuestionSeedCipher.load(), random);
 }
 
 /** Load the bundled bank with a securely seeded random source. */
@@ -83,7 +78,7 @@ public static QuestionRepository fromFile(Path path, Random random) throws IOExc
 }
 
 /** Parse and validate the complete question bank before exposing any questions. */
-private static QuestionRepository read(byte[] bytes, Random random) throws IOException {
+static QuestionRepository read(byte[] bytes, Random random) throws IOException {
     Objects.requireNonNull(random, "random");
     Object parsed = new JsonParser(new String(bytes, StandardCharsets.UTF_8)).parse();
     Map<?, ?> root = requireObject(parsed, "root");
