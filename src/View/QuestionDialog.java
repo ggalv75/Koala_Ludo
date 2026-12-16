@@ -13,7 +13,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Objects;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 
 /**
@@ -782,91 +781,6 @@ public final class QuestionDialog extends JDialog {
             g.drawRoundRect(6, 6, getWidth() - 16, getHeight() - 20, 25, 25);
             g.dispose();
             super.paintComponent(graphics);
-        }
-    }
-
-    /**
-     * Compatibility entry point for the existing Controller and gateway.
-     * The actual administrator screen is implemented in View.QuestionManagementView.
-     */
-    public static final class QuestionManagementView extends View.QuestionManagementView {
-        private static final long serialVersionUID = 1L;
-
-        /** Form data exchanged with the admin-only service; correctIndex is zero-based. */
-        public record QuestionDraft(String topic, String text, List<String> options,
-                                    QuestionLevel level, int correctIndex) {
-            public QuestionDraft {
-                options = List.copyOf(options);
-            }
-        }
-
-        /** Administrative projection: never use this type in the player-facing question UI. */
-        public record AdminQuestion(int id, QuestionDraft draft) { }
-
-        /** Proposed integration contract. An adapter can delegate to the team's admin service. */
-        public interface Gateway {
-            List<AdminQuestion> getAllQuestions() throws Exception;
-            void addQuestion(QuestionDraft draft) throws Exception;
-            void updateQuestion(int id, QuestionDraft draft) throws Exception;
-            void deleteQuestion(int id) throws Exception;
-        }
-
-        public QuestionManagementView(Gateway gateway, Runnable onBack) {
-            this(gateway, onBack, null);
-        }
-
-        QuestionManagementView(Gateway gateway, Runnable onBack, BooleanSupplier confirmation) {
-            super(adapt(gateway), onBack, confirmation);
-        }
-
-        private static View.QuestionManagementView.Gateway adapt(Gateway gateway) {
-            Objects.requireNonNull(gateway);
-            return new View.QuestionManagementView.Gateway() {
-                @Override
-                public List<View.QuestionManagementView.AdminQuestion> getAllQuestions() throws Exception {
-                    return gateway.getAllQuestions().stream()
-                            .map(row -> new View.QuestionManagementView.AdminQuestion(
-                                    row.id(), toCurrent(row.draft())))
-                            .toList();
-                }
-
-                @Override
-                public void addQuestion(View.QuestionManagementView.QuestionDraft draft) throws Exception {
-                    gateway.addQuestion(toLegacy(draft));
-                }
-
-                @Override
-                public void updateQuestion(int id, View.QuestionManagementView.QuestionDraft draft)
-                        throws Exception {
-                    gateway.updateQuestion(id, toLegacy(draft));
-                }
-
-                @Override
-                public void deleteQuestion(int id) throws Exception {
-                    gateway.deleteQuestion(id);
-                }
-            };
-        }
-
-        private static View.QuestionManagementView.QuestionDraft toCurrent(QuestionDraft draft) {
-            return new View.QuestionManagementView.QuestionDraft(draft.topic(), draft.text(),
-                    draft.options(), draft.level(), draft.correctIndex());
-        }
-
-        private static QuestionDraft toLegacy(View.QuestionManagementView.QuestionDraft draft) {
-            return new QuestionDraft(draft.topic(), draft.text(), draft.options(),
-                    draft.level(), draft.correctIndex());
-        }
-    }
-
-    /** Preserve the existing validation entry point for callers of the original class. */
-    public static final class QuestionManagementValidator {
-        private QuestionManagementValidator() { }
-
-        public static String validate(String topic, String text, List<String> options,
-                                      QuestionLevel level, int correctIndex) {
-            return View.QuestionManagementView.QuestionManagementValidator.validate(
-                    topic, text, options, level, correctIndex);
         }
     }
 }

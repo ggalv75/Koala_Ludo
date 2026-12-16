@@ -139,7 +139,7 @@ public final class GameController {
 			return;
 		}
 		applicationData.authentication().requireAdministrator();
-		window.showScreen(new QuestionDialog.QuestionManagementView(
+		window.showScreen(new QuestionManagementView(
 				new QuestionManagementGatewayAdapter(applicationData.questionManagement()),
 				this::showMainMenu));
 	}
