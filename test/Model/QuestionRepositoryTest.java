@@ -2,7 +2,6 @@ package Model;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -12,7 +11,7 @@ class QuestionRepositoryTest {
 
 @Test void bundledBankMatchesSourceFile() throws IOException {
     QuestionRepository bundled = QuestionRepository.fromResources(new Random(42));
-    QuestionRepository source = repository();
+    QuestionRepository source = QuestionRepository.fromFile(java.nio.file.Path.of("authoring", "questions.json"), new Random(42));
     assertEquals(source.size(), bundled.size());
     for (Question question : source.findAll()) {
         assertTrue(bundled.findById(question.id()).isPresent());
@@ -25,7 +24,7 @@ class QuestionRepositoryTest {
 
 /** Load the JSON question bank. */
 private QuestionRepository repository() throws IOException {
-    return QuestionRepository.fromFile(Path.of("src", "questions.json"), new Random(42));
+    return QuestionRepository.fromResources(new Random(42));
 }
 
 /** FR-60: check minimum bank size and coverage of each level. */

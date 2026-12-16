@@ -10,7 +10,7 @@
 
 הרצה ב-Windows: לחיצה כפולה על LudoKoala.jar, או java -jar LudoKoala.jar משורת הפקודה.
 
-מאגר השאלות questions.json נמצא בתיקייה src ונארז בתוך ה-JAR. בהפעלה הראשונה הוא מיובא לבסיס הנתונים H2. המאגר אינו מוצפן בתוך ה-JAR, ולכן מי שיכול לפתוח את קובץ ה-JAR יכול לקרוא את התשובות. בבסיס הנתונים השאלות נשמרות בקובץ מוצפן, ופעולות ניהול דורשות הרשאת מנהל.
+המשחק קורא את questions.enc בלבד. הקובץ מוצפן ב־AES-256-GCM ומפוענח בזיכרון. טביעת SHA-256 מחושבת על תוכן ה־JSON לאחר אימות ופענוח, לשמירת התאימות למאגרים קודמים.
 
 איפה נשמרים הנתונים
 
@@ -40,7 +40,7 @@ admin-setup.key
 
 game_history.csv
 
-התיקייה של LudoKoala.jar
+~/.koala-ludo/history/ (ב-Windows: C:\Users\<שם>\.koala-ludo\history\)
 
 היסטוריית המשחקים (FR-50)
 
@@ -134,7 +134,7 @@ FR-54, NFR-03 – כניסת מנהל לפני ניהול השאלות
 
 AdminLoginDialog, הממשק AdminAuthenticator
 
-- הקובץ `game_history.csv` נוצר בתיקייה של `LudoKoala.jar` (או בתיקיית הפרויקט כשמריצים מ-Eclipse), עם שורת הכותרות `gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration - HH:MM:SS` (כמו ב-FR-51). קובץ ישן עם הכותרות הקצרות עדיין נקרא. רשומה עם תאריך שלא קיים (למשל 31/02) נחשבת פגומה ולא מוצגת (FR-53). הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
+- הקובץ `game_history.csv` נוצר בתיקייה `~/.koala-ludo/history/` של המשתמש (גם כשמריצים מ-Eclipse), ליד בסיס הנתונים. כך לכל מחשב יש היסטוריה משלו, ו-ZIP של תיקיית ה-JAR לא מעביר משחקים ממחשב אחר. מעבר מגרסה קודמת: בהפעלה הראשונה, אם במחשב עדיין אין היסטוריה ונמצא `game_history.csv` ישן ליד `LudoKoala.jar` (או בתיקיית הפרויקט כשמריצים מ-Eclipse), המשחקים שבו מועברים פעם אחת עם אותם מספרי משחק, והקובץ הישן מקבל את השם `game_history.csv.migrated` כדי שלא יועבר שוב. כדי להתחיל היסטוריה נקייה מוחקים את `~/.koala-ludo/history/game_history.csv`. לא לצרף `game_history.csv` ל-ZIP של ההגשה. הקובץ נוצר עם שורת הכותרות של קובץ התבנית של הקורס (History-DataBase Template - Game.csv): `gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)`. קובץ שנוצר בגרסה קודמת, עם הכותרות הקצרות או עם `game_duration - HH:MM:SS`, עדיין נקרא. רשומה עם תאריך שלא קיים (למשל 31/02) נחשבת פגומה ולא מוצגת (FR-53). הקובץ נשמר ב-UTF-8 עם BOM, כדי ש-Excel יציג שמות בעברית.
 
 חלון הכניסה מסתיר את הסיסמה, מוחק אותה מהזיכרון אחרי הבדיקה, לא מגלה אם שם המשתמש או הסיסמה שגויים, ונחסם אחרי 3 ניסיונות. הבדיקה עצמה נעשית במחלקה שמממשת AdminAuthenticator (גיבוב סיסמאות באמצעות PBKDF2).
 
@@ -166,11 +166,11 @@ admin-setup.key
 
 גבולות ההגנה על המידע (NFR-04)
 
-ממשק המשחק מקבל שאלה ואפשרויות ללא סימון התשובה הנכונה. ה-Model בודק את הבחירה ואוכף הרשאות לניהול. הצפנת H2 מגינה על הקובץ המקומי בלבד. מי שמחלץ את מאגר האתחול מתוך ה-JAR יכול לקרוא את התשובות. קוד ההגדרה הראשוני זמין למי שיש לו גישה לקובצי חשבון מערכת ההפעלה, ולכן על הגורם המורשה להשלים את ההגדרה לפני מסירת המשחק לשחקנים.
+ממשק המשחק מקבל שאלה ואפשרויות ללא סימון התשובה הנכונה. ה-Model בודק את הבחירה ואוכף הרשאות לניהול. הצפנת H2 מגינה על הקובץ המקומי בלבד. ההצפנה מונעת קריאה ישירה של התשובות ב־JAR. המפתח כלול ביישום וניתן לחילוץ. קובץ המקור גלוי למי שמחזיק בקוד. אין להשתמש במפתח זה להגנה על מידע פרטי. קוד ההגדרה הראשוני זמין למי שיש לו גישה לקובצי חשבון מערכת ההפעלה, ולכן על הגורם המורשה להשלים את ההגדרה לפני מסירת המשחק לשחקנים.
 
 עדכון מאגר השאלות
 
-עורכים את src/questions.json ישירות. לכל שאלה יש id, רמה, נושא, נוסח, ארבע אפשרויות ו-correctOptionIndex בטווח 0–3. אין צורך לפענח או להצפין את המאגר, ואין צורך בקובץ seed חיצוני.
+עורכים את authoring/questions.json מחוץ לנתיב המשאבים. שומרים על מזהים יציבים ועל correctOptionIndex בטווח 0–3. מריצים את Model.QuestionSeedTool מתוך test כ־Java Application משורש הפרויקט ומרעננים ב־F5. מעדכנים יחד את המקור ואת src/questions.enc. אין לערוך את הקובץ המוצפן ידנית. בהפעלה רגילה אין צורך בכלי או בקובץ מפתח חיצוני למאגר. לפני הפצה יש לוודא שרק questions.enc נכלל ב־JAR, ללא קובץ המקור או מחלקות הבדיקות.
 
 לשאלה חדשה מקצים מזהה חדש שלא נעשה בו שימוש. אין למחזר מזהים.
 
@@ -311,7 +311,7 @@ FR-37 – 1/2/3 צעדים קדימה או אחורה לפי הרמה
 
 QuestionMovementRules
 
-מאגר השאלות (src/questions.json) כולל שלוש רמות קושי. יעד ההגשה הוא 40 שאלות.
+מאגר השאלות (authoring/questions.json) כולל שלוש רמות קושי. יעד ההגשה הוא 40 שאלות.
 
 מנגנון ההפתעות (דור)
 
@@ -361,6 +361,6 @@ FR-15–22, FR-45–48
 
 דיאנה
 
-MoveValidator, Move, GameState, GameEngine (ביצוע מהלך ואכילה). איטרציה 2: Question, QuestionLevel, QuestionRepository, QuestionService, QuestionMovementRules, QuestionSquarePlacer, View/QuestionDialog, questions.json
+MoveValidator, Move, GameState, GameEngine (ביצוע מהלך ואכילה). איטרציה 2: Question, QuestionLevel, QuestionRepository, QuestionService, QuestionMovementRules, QuestionSquarePlacer, View/QuestionDialog, questions.enc
 
 FR-23–27, FR-31, FR-33–37

@@ -1,7 +1,6 @@
 package Model;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -62,13 +61,14 @@ private static ApplicationData openInternal(Path directory, QuestionRepository s
     try {
         DatabaseQuestionRepository questions = new DatabaseQuestionRepository(database);
         // Tests that pass an explicit seed have no bundled file to fingerprint.
-        String fingerprint = seed == null ? bundledSeedFingerprint() : null;
+        byte[] json = seed == null ? QuestionSeedCipher.load() : null;
+        String fingerprint = json == null ? null : seedFingerprint(json);
         if (!questions.isInitialized()) {
-            QuestionRepository bank = seed == null ? QuestionRepository.fromResources() : seed;
+            QuestionRepository bank = seed == null ? QuestionRepository.read(json, new java.security.SecureRandom()) : seed;
             questions.importOnce(bank);
             questions.applySeedUpdates(bank, fingerprint);
         } else if (seed != null || questions.seedUpdateNeeded(fingerprint)) {
-            synchronizeSeedQuestions(questions, seed, fingerprint);
+            synchronizeSeedQuestions(questions, seed, fingerprint, json);
         }
         ApplicationData data = new ApplicationData(root, database, questions);
         data.loadQuestionBank();
@@ -88,21 +88,19 @@ private static ApplicationData openInternal(Path directory, QuestionRepository s
  * Existing edits and deletions are preserved.
  */
 private static void synchronizeSeedQuestions(DatabaseQuestionRepository questions,
-                                          QuestionRepository seed, String fingerprint)
+                                          QuestionRepository seed, String fingerprint, byte[] json)
         throws IOException, SQLException {
     QuestionRepository bank = seed == null
-            ? QuestionRepository.fromResources()
+            ? QuestionRepository.read(json, new java.security.SecureRandom())
             : seed;
 
     questions.applySeedUpdates(bank, fingerprint);
 }
 
-/** SHA-256 of the bundled questions.json for change detection. */
-static String bundledSeedFingerprint() throws IOException {
-    try (InputStream stream = ApplicationData.class.getResourceAsStream("/questions.json")) {
-        if (stream == null) throw new IOException("Missing classpath resource: /questions.json");
-        return HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(stream.readAllBytes()));
+/** Hash the original bytes so a fresh GCM nonce never triggers a seed update. */
+static String seedFingerprint(byte[] json) {
+    try {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json));
     } catch (NoSuchAlgorithmException impossible) {
         throw new IllegalStateException("SHA-256 is required by every Java runtime", impossible);
     }
