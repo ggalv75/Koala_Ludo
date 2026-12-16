@@ -1,9 +1,9 @@
 package View;
 
 import Model.QuestionLevel;
-import View.QuestionDialog.QuestionManagementView;
-import View.QuestionDialog.QuestionManagementView.AdminQuestion;
-import View.QuestionDialog.QuestionManagementView.QuestionDraft;
+import View.QuestionManagementView;
+import View.QuestionManagementView.AdminQuestion;
+import View.QuestionManagementView.QuestionDraft;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.awt.Component;

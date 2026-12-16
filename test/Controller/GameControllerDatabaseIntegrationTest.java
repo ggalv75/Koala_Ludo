@@ -76,7 +76,7 @@ class GameControllerDatabaseIntegrationTest {
             assertNull(dialogProblem);
             assertEquals(1, setupDialogs);
             assertEquals(1, loginDialogs);
-            assertInstanceOf(QuestionDialog.QuestionManagementView.class, frame.getContentPane());
+            assertInstanceOf(QuestionManagementView.class, frame.getContentPane());
             JTable table = descendants(frame.getContentPane(), JTable.class).get(0);
             assertEquals(seed.size(), table.getRowCount());
             assertTrue(data.authentication().isAuthenticated());
@@ -97,7 +97,7 @@ class GameControllerDatabaseIntegrationTest {
             assertNull(dialogProblem);
             assertEquals(0, setupDialogs);
             assertEquals(1, loginDialogs);
-            assertInstanceOf(QuestionDialog.QuestionManagementView.class, frame.getContentPane());
+            assertInstanceOf(QuestionManagementView.class, frame.getContentPane());
         });
     }
 

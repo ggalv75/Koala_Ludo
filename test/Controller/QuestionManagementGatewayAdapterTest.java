@@ -2,7 +2,7 @@ package Controller;
 
 import static org.junit.jupiter.api.Assertions.*;
 import Model.*;
-import View.QuestionDialog.QuestionManagementView;
+import View.QuestionManagementView;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
