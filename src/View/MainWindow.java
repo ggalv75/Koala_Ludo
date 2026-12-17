@@ -24,6 +24,12 @@ public final class MainWindow {
         if (!frame.isVisible()) frame.setVisible(true);
     }
 
+    /** Keep the window open while the final animation and winner message are pending. */
+    public void setCloseEnabled(boolean enabled) {
+        frame.setDefaultCloseOperation(enabled
+                ? WindowConstants.EXIT_ON_CLOSE : WindowConstants.DO_NOTHING_ON_CLOSE);
+    }
+
     /** Parent component for dialogs. */
     public Component component() { return frame; }
 

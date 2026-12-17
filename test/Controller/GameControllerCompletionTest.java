@@ -116,6 +116,32 @@ class GameControllerCompletionTest {
     }
 
     @Test
+    void exitIsBlockedUntilResultsAppear() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AbstractButton exit = findNamed(AbstractButton.class, "board-exit");
+            assertTrue(exit.isEnabled());
+            int pieceId = ControllerTestFixtures.prepareWinningMove(engine);
+            startDialogResponder();
+            assertTrue(engine.movePiece(pieceId));
+            assertEquals(GameState.Phase.GAME_OVER, engine.state().phase());
+            assertFalse(exit.isEnabled());
+            assertEquals(JFrame.DO_NOTHING_ON_CLOSE, frame.getDefaultCloseOperation());
+            exit.doClick(0);
+            frame.dispatchEvent(new java.awt.event.WindowEvent(frame,
+                    java.awt.event.WindowEvent.WINDOW_CLOSING));
+            assertTrue(frame.isShowing());
+            assertInstanceOf(GameBoardView.class, frame.getContentPane());
+        });
+        awaitDialog();
+        SwingUtilities.invokeAndWait(() -> {
+            assertInstanceOf(ResultsView.class, frame.getContentPane());
+            assertEquals(JFrame.EXIT_ON_CLOSE, frame.getDefaultCloseOperation());
+            clickButton("results-main-menu");
+            assertInstanceOf(View.MainMenuView.class, frame.getContentPane());
+        });
+    }
+
+    @Test
     void winningMoveShowsResultsAfterAnimation()
             throws Exception {
 

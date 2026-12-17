@@ -30,6 +30,7 @@ public final class GameBoardView extends JPanel implements GameListener {
     /** FR-15, FR-16: multiplier die value and steps on the track; hidden when there is no multiplier. */
     private final JLabel multiplierInfo = Theme.label("",13,false);
     private final JLabel trackStepsInfo = Theme.label("",13,false);
+    private final JButton exit;
     private final JButton rollButton = createGameButton("הטלת קובייה",true);
     private final JLabel status = Theme.label("",14,false);
     private final JPanel playersList = new JPanel(new GridLayout(0,1,0,6));
@@ -85,7 +86,7 @@ public final class GameBoardView extends JPanel implements GameListener {
         JLabel gameTitle = Theme.label("לודו קואלה",24,true);
         gameTitle.setForeground(Theme.KOALA_PRIMARY_DARK);
         header.add(gameTitle,BorderLayout.LINE_START);
-        JButton exit = createGameButton("יציאה למסך הפתיחה",false);
+        exit = createGameButton("יציאה למסך הפתיחה",false);
         exit.setName("board-exit");
         exit.addActionListener(e -> onExit.run());
         JPanel headerActions = new JPanel(new FlowLayout(FlowLayout.LEADING,8,0));
@@ -422,6 +423,7 @@ public final class GameBoardView extends JPanel implements GameListener {
     @Override
     public void onStateChanged(GameState state) {
         displayedState = state;
+        exit.setEnabled(state.phase() != GameState.Phase.GAME_OVER);
         enqueueVisualFrames(state);
         clock.setText(GameClock.format(elapsedSeconds.getAsLong()));
         level.setText("רמת קושי: " + state.difficulty().displayName());
