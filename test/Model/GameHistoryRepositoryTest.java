@@ -2,13 +2,22 @@ package Model;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +26,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Unit tests of {@link GameHistoryRepository} (Exercise 6, section 2c; SRS FR-50 to FR-53).
  * Every test works on its own temporary file, so no test depends on another or on the real history.
- * Test IDs UT-G-01 to UT-G-25 match the table in iteration3_tests_Koala.
+ * Test IDs UT-G-01 to UT-G-25 match the table in iteration3_tests_Koala; UT-G-26 to UT-G-35 are
+ * the QA fixes of 17.12 (broken encoding, damaged rows, saves at the same time, old backups).
  */
 class GameHistoryRepositoryTest {
 
@@ -365,5 +375,222 @@ class GameHistoryRepositoryTest {
                 List.of(folder.resolve("missing.csv"), other, headerOnly, legacy)), "the first real history is used");
         assertTrue(Files.exists(other) && Files.exists(headerOnly), "skipped files are not renamed");
         assertEquals(2, local.loadAll().entries().size());
+    }
+
+    // ---------- QA fixes 17.12: broken encoding, damaged rows, concurrent saves, backups ----------
+
+    /** Hebrew text in the Windows Hebrew code page, as Excel writes a "CSV (comma delimited)" file. */
+    private static byte[] windowsHebrew(String text) {
+        return text.getBytes(Charset.forName("windows-1255"));
+    }
+
+    /** UTF-8 bytes of the text. */
+    private static byte[] utf8(String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** Join byte arrays into one file content. */
+    private static byte[] join(byte[]... parts) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        for (byte[] part : parts) bytes.writeBytes(part);
+        return bytes.toByteArray();
+    }
+
+    private List<Integer> loadedIds() throws IOException {
+        return repository.loadAll().entries().stream().map(GameHistoryEntry::gameId).toList();
+    }
+
+    @Test
+    void ut26_rowWithBrokenEncodingIsSkippedAndTheOtherRowsAreShown() throws IOException {
+        Files.write(file, join(
+                utf8("\uFEFF" + HEADER_LINE + "\r\n1,easy,01/12/2026;10:00:00,גל,דור,,,00:10:00\r\n"),
+                utf8("5,medium,02/12/2026;10:00:00,"), windowsHebrew("עומר,דיאנה"), utf8(",,,00:20:00\r\n"),
+                utf8("6,hard,03/12/2026;10:00:00,Omer,Diana,,,00:30:00\r\n")));
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertEquals(List.of(6, 1), loaded.entries().stream().map(GameHistoryEntry::gameId).toList());
+        assertEquals(List.of("גל", "דור", "", ""), loaded.entries().get(1).placeNames());
+        assertEquals(1, loaded.skippedRows(), "only the row with the broken bytes is damaged");
+    }
+
+    @Test
+    void ut27_fileSavedAgainByExcelInWindowsHebrewStillWorks() throws IOException {
+        byte[] excelFile = join(utf8(HEADER_LINE + "\r\n1,easy,01/12/2026;10:00:00,"), windowsHebrew("גל,דור"),
+                utf8(",,,00:10:00\r\n2,medium,02/12/2026;10:00:00,"), windowsHebrew("עומר,דיאנה,גל"),
+                utf8(",,00:20:00\r\n"));
+        Files.write(file, excelFile);
+
+        GameHistoryRepository.LoadResult before = repository.loadAll();
+        GameHistoryEntry saved = repository.save(twoPlayers());
+
+        assertTrue(before.isEmpty());
+        assertEquals(2, before.skippedRows(), "both rows are damaged, but reading does not fail");
+        assertEquals(3, saved.gameId(), "the ids of the damaged rows are not used again");
+        byte[] after = Files.readAllBytes(file);
+        assertArrayEquals(excelFile, java.util.Arrays.copyOf(after, excelFile.length), "old rows are not changed");
+        assertEquals(List.of(3), loadedIds());
+    }
+
+    @Test
+    void ut28_malformedRowsAreDetected() throws IOException {
+        Files.writeString(file, HEADER_LINE + "\n"
+                + "1,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n"            // valid
+                + "+2,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n"           // id with a sign
+                + "3,easy,01/12/2026;10:00:00,A,B,,,1:2:3\n"               // duration is not HH:MM:SS
+                + "4,easy,01/12/2026;10:00:00,A,B,,,-01:00:00\n"           // negative duration
+                + "5,easy,01/12/2026;10:00:00,A,,C,,00:10:00\n"            // name after an empty place
+                + "6,easy,01/12/2026;10:00:00,A,,,,00:10:00\n"             // only one player
+                + "7,easy,01/12/2026;10:00:00,Gal,gal,,,00:10:00\n"        // the same player twice
+                + "8,easy,01/12/2026;10:00:00,\"Gal\"x,B,,,00:10:00\n"     // text after a closing quote
+                + "9,easy,01/12/2026;10:00:00,Ga\"l,B,,,00:10:00\n"        // quote inside a plain value
+                + "10,easy,01/12/2026;10:00:00,G\tal,B,,,00:10:00\n"       // control character
+                + "11,easy,01/12/2026;10:00:00,G\uFFFDl,B,,,00:10:00\n"    // replacement character
+                + "12,medium,02/12/2026;11:00:00,\"C, D\",E,F,G,00:20:00\n", // valid, quoted comma
+                StandardCharsets.UTF_8);
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertEquals(List.of(12, 1), loaded.entries().stream().map(GameHistoryEntry::gameId).toList());
+        assertEquals(10, loaded.skippedRows());
+    }
+
+    @Test
+    void ut29_secondRowWithTheSameIdIsDamaged() throws IOException {
+        Files.writeString(file, HEADER_LINE + "\n"
+                + "1,easy,01/12/2026;10:00:00,A,B,,,00:10:00\n"
+                + "2,easy,02/12/2026;10:00:00,Gal,Dor,,,00:10:00\n"
+                + "2,hard,03/12/2026;10:00:00,Omer,Diana,,,00:10:00\n", StandardCharsets.UTF_8);
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertEquals(List.of(2, 1), loaded.entries().stream().map(GameHistoryEntry::gameId).toList());
+        assertEquals("Gal", loaded.entries().get(0).nameAt(1), "the first row with the id is the one shown");
+        assertEquals(1, loaded.skippedRows());
+        assertEquals(3, repository.save(twoPlayers()).gameId());
+    }
+
+    @Test
+    void ut30_timestampWrittenLikeTheHeaderAndHeaderAfterBlankLineAreRead() throws IOException {
+        Files.writeString(file, "\n" + HEADER_LINE + "\n1,hard,19/10/2026; 12:01:00,Mor,Noy,,,01:05:04\n",
+                StandardCharsets.UTF_8);
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+
+        assertEquals(1, loaded.entries().size());
+        assertEquals(0, loaded.skippedRows(), "the header is not counted as a damaged row");
+        assertEquals(LocalDateTime.of(2026, 10, 19, 12, 1, 0), loaded.entries().get(0).endedAt());
+    }
+
+    @Test
+    void ut31_repositoriesSavingAtTheSameTimeNeverRepeatAnId() throws Exception {
+        int writers = 8;
+        int gamesEach = 25;
+        ExecutorService pool = Executors.newFixedThreadPool(writers);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<List<Integer>>> results = new ArrayList<>();
+            for (int w = 0; w < writers; w++) {
+                GameHistoryRepository own = new GameHistoryRepository(file); // like another game window
+                results.add(pool.submit(() -> {
+                    start.await();
+                    List<Integer> ids = new ArrayList<>();
+                    for (int g = 0; g < gamesEach; g++) ids.add(own.save(twoPlayers()).gameId());
+                    return ids;
+                }));
+            }
+            start.countDown();
+            List<Integer> returned = new ArrayList<>();
+            for (Future<List<Integer>> result : results) returned.addAll(result.get(60, TimeUnit.SECONDS));
+
+            List<Integer> expected = IntStream.rangeClosed(1, writers * gamesEach).boxed().toList();
+            assertEquals(expected, returned.stream().sorted().toList(), "every save got its own id");
+            GameHistoryRepository.LoadResult loaded = repository.loadAll();
+            assertEquals(0, loaded.skippedRows());
+            assertEquals(expected, loaded.entries().stream().map(GameHistoryEntry::gameId).sorted().toList());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void ut32_twoRunningCopiesOfTheGameNeverWriteTheSameId() throws Exception {
+        int gamesEach = 25;
+        Path startSignal = folder.resolve("start");
+        List<Process> copies = new ArrayList<>();
+        List<Path> logs = new ArrayList<>();
+        for (int copy = 0; copy < 2; copy++) {
+            Path log = folder.resolve("copy-" + copy + ".log");
+            logs.add(log);
+            copies.add(new ProcessBuilder(javaCommand(), "-cp", testClassPath(), HistoryWriterProcess.class.getName(),
+                    file.toString(), Integer.toString(gamesEach), startSignal.toString())
+                    .redirectErrorStream(true).redirectOutput(log.toFile()).start());
+        }
+        Files.createFile(startSignal); // both copies start saving together
+        for (int copy = 0; copy < copies.size(); copy++) {
+            assertTrue(copies.get(copy).waitFor(120, TimeUnit.SECONDS), "copy " + copy + " did not finish");
+            assertEquals(0, copies.get(copy).exitValue(), Files.readString(logs.get(copy)));
+        }
+
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+        assertEquals(0, loaded.skippedRows());
+        assertEquals(IntStream.rangeClosed(1, 2 * gamesEach).boxed().toList(),
+                loaded.entries().stream().map(GameHistoryEntry::gameId).sorted().toList());
+    }
+
+    /** The java program of the JVM that runs the tests. */
+    private static String javaCommand() {
+        return Path.of(System.getProperty("java.home"), "bin", "java").toString();
+    }
+
+    /** Folders (or JARs) of the game classes and of the test classes, for the second copy. */
+    private static String testClassPath() throws Exception {
+        return String.join(File.pathSeparator,
+                Path.of(GameHistoryRepository.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString(),
+                Path.of(HistoryWriterProcess.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString());
+    }
+
+    @Test
+    void ut33_anOlderBackupIsNeverOverwritten() throws IOException {
+        Path legacy = legacyFile("jar-folder");
+        Path firstBackup = legacy.resolveSibling("game_history.csv.migrated");
+        Files.writeString(firstBackup, "games of an earlier update", StandardCharsets.UTF_8);
+
+        GameHistoryRepository.inAppFolder(folder.resolve("home")).importLegacyHistory(List.of(legacy));
+        legacyFile("jar-folder"); // an old build ran again and wrote a new file next to the JAR
+        GameHistoryRepository.inAppFolder(folder.resolve("other-user")).importLegacyHistory(List.of(legacy));
+
+        assertEquals("games of an earlier update", Files.readString(firstBackup, StandardCharsets.UTF_8));
+        assertTrue(Files.isRegularFile(legacy.resolveSibling("game_history.csv.2.migrated")));
+        assertTrue(Files.isRegularFile(legacy.resolveSibling("game_history.csv.3.migrated")));
+        assertFalse(Files.exists(legacy));
+    }
+
+    @Test
+    void ut34_oldFileWithBrokenEncodingIsStillMovedByteForByte() throws IOException {
+        Path jarFolder = Files.createDirectories(folder.resolve("jar-folder"));
+        Path legacy = jarFolder.resolve("game_history.csv");
+        byte[] brokenRow = join(utf8("7,hard,02/12/2026;11:30:00,"), windowsHebrew("עומר,דיאנה"), utf8(",,,00:42:05"));
+        Files.write(legacy, join(utf8(PREVIOUS_HEADER_LINE + "\n1,easy,01/12/2026;10:00:00,Gal,Dor,,,00:10:00\n"),
+                brokenRow, utf8("\n")));
+        GameHistoryRepository local = GameHistoryRepository.inAppFolder(folder.resolve("home"));
+
+        assertTrue(local.importLegacyHistory(List.of(legacy)).isPresent(), "a broken row does not stop the move");
+
+        String lineBreak = System.lineSeparator();
+        assertArrayEquals(join(utf8("\uFEFF" + HEADER_LINE + lineBreak + "1,easy,01/12/2026;10:00:00,Gal,Dor,,,00:10:00"
+                + lineBreak), brokenRow, utf8(lineBreak)), Files.readAllBytes(local.file()));
+        GameHistoryRepository.LoadResult loaded = local.loadAll();
+        assertEquals(1, loaded.entries().size());
+        assertEquals(1, loaded.skippedRows());
+        assertEquals(8, local.save(twoPlayers()).gameId());
+    }
+
+    @Test
+    void ut35_saveCreatesItsLockFileNextToTheHistoryFile() throws IOException {
+        repository.save(twoPlayers());
+
+        assertTrue(Files.isRegularFile(folder.resolve("history.csv.lock")));
+        assertEquals(1, loadedIds().size());
     }
 }

@@ -68,6 +68,7 @@ public final class GameController {
 		Path file = Path.of(System.getProperty("java.io.tmpdir"),
 				"koala-ludo-history-" + System.nanoTime() + ".csv");
 		file.toFile().deleteOnExit();
+		Path.of(file + ".lock").toFile().deleteOnExit(); // made by the first save (HistoryFileLock)
 		return file;
 	}
 
