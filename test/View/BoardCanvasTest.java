@@ -132,34 +132,6 @@ class BoardCanvasTest {
     }
 
     @Test
-    void disablingAnimationsCompletesPendingContinuationOnce()
-            throws Exception {
-
-        SwingUtilities.invokeAndWait(() -> {
-            AtomicInteger calls = new AtomicInteger();
-
-            startFinishAnimation();
-            assertTrue(canvas.isBusy());
-
-            canvas.whenEffectsFinish(calls::incrementAndGet);
-
-            assertEquals(0, calls.get(),
-                    "פעולת ההמשך צריכה להמתין לאנימציה");
-
-            canvas.setAnimationsEnabled(false);
-
-            assertFalse(canvas.isBusy());
-            assertEquals(1, calls.get());
-
-            canvas.setAnimationsEnabled(false);
-            canvas.stopEffects();
-
-            assertEquals(1, calls.get(),
-                    "פעולת ההמשך צריכה להתבצע פעם אחת בלבד");
-        });
-    }
-
-    @Test
     void stoppingEffectsDiscardsPendingContinuation()
             throws Exception {
 
@@ -176,11 +148,7 @@ class BoardCanvasTest {
 
             assertFalse(canvas.isBusy());
 
-            // שינוי ההגדרה לאחר העצירה לא אמור לשחרר פעולה ישנה.
-            canvas.setAnimationsEnabled(false);
-
-            assertEquals(0, calls.get(),
-                    "יציאה מהמסך צריכה לבטל פעולות המשך ממתינות");
+            assertEquals(0, calls.get(), "יציאה מהמסך צריכה לבטל פעולות המשך ממתינות");
         });
     }
 
@@ -211,11 +179,9 @@ class BoardCanvasTest {
             assertFalse(canvas.isBusy());
             assertEquals(1, calls.get());
 
-            canvas.setAnimationsEnabled(false);
             canvas.stopEffects();
 
-            assertEquals(1, calls.get(),
-                    "סיום האנימציה צריך להפעיל את ההמשך פעם אחת");
+            assertEquals(1, calls.get(), "סיום האנימציה צריך להפעיל את ההמשך פעם אחת");
         });
     }
 

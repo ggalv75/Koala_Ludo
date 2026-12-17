@@ -34,7 +34,6 @@ public final class BoardCanvas extends JPanel {
     private final javax.swing.Timer effectsTimer;
     private final List<Runnable> onEffectsFinished = new ArrayList<>();
 
-    private boolean animationsEnabled = true;
     private Runnable onSquareLanded = () -> { };
     private int landedSquares;
     private int hoveredPieceId = -1;
@@ -102,7 +101,7 @@ public final class BoardCanvas extends JPanel {
         displayedSteps = Map.copyOf(visualSteps);
         updateHover(-1);
 
-        if (committedMove != null && animationsEnabled) {
+        if (committedMove != null) {
             Piece piece = state.piece(committedMove.pieceId());
             int legs = legsOf(committedMove);
 
@@ -119,7 +118,7 @@ public final class BoardCanvas extends JPanel {
             playerFinishFx = null;
         }
 
-        if (animationsEnabled && finishedPlayer != null) {
+        if (finishedPlayer != null) {
             pendingPlayerFinish = finishedPlayer;
         }
 
@@ -138,33 +137,6 @@ public final class BoardCanvas extends JPanel {
 
     public void setState(GameState state) {
         setState(state, null, null);
-    }
-
-    /** Disabling animations also completes pending visual callbacks. */
-    public void setAnimationsEnabled(boolean enabled) {
-        if (animationsEnabled == enabled) {
-            return;
-        }
-
-        animationsEnabled = enabled;
-
-        if (!enabled) {
-            boolean hadEffects = isBusy();
-
-            motion = null;
-            celebration = null;
-            pendingInteraction = null;
-            interactionFx = null;
-            pendingPlayerFinish = null;
-            playerFinishFx = null;
-
-            if (hadEffects) {
-                completeVisualEffects();
-            }
-        }
-
-        updateTimer();
-        repaint();
     }
 
     public void setOnSquareLanded(Runnable listener) {
@@ -277,7 +249,7 @@ public final class BoardCanvas extends JPanel {
     }
 
     private void startPlayerFinishIfReady(long now) {
-        if (animationsEnabled && pendingPlayerFinish != null && motion == null && celebration == null && interactionFx == null && playerFinishFx == null) {
+        if (pendingPlayerFinish != null && motion == null && celebration == null && interactionFx == null && playerFinishFx == null) {
             playerFinishFx = new PlayerFinishFx(pendingPlayerFinish, now);
 
             pendingPlayerFinish = null;
@@ -285,7 +257,7 @@ public final class BoardCanvas extends JPanel {
     }
 
     private void updateTimer() {
-        boolean shouldRun = isBusy() || (animationsEnabled && state != null && !interactionBlocked && (state.phase() == GameState.Phase.WAITING_FOR_MOVE || state.phase() == GameState.Phase.WAITING_FOR_SURPRISE_CHOICE) && !state.legalMoves().isEmpty());
+        boolean shouldRun = isBusy() || (state != null && !interactionBlocked && (state.phase() == GameState.Phase.WAITING_FOR_MOVE || state.phase() == GameState.Phase.WAITING_FOR_SURPRISE_CHOICE) && !state.legalMoves().isEmpty());
 
         if (shouldRun && !effectsTimer.isRunning()) {
             effectsTimer.start();
@@ -738,7 +710,7 @@ public final class BoardCanvas extends JPanel {
         drawnPieces.add(new DrawnPiece(piece.id(), x, y, radius));
 
         if (!isBusy() && !interactionBlocked && state.canMove(piece)) {
-            double pulse = animationsEnabled ? 0.5 + 0.5 * Math.sin(System.nanoTime() / 215_000_000.0) : 0.5;
+            double pulse = 0.5 + 0.5 * Math.sin(System.nanoTime() / 215_000_000.0);
 
             int reach = 4 + (int) Math.round(pulse * 4);
 

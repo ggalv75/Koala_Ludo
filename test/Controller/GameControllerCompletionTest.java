@@ -215,16 +215,8 @@ class GameControllerCompletionTest {
 
                     engine.addListener(failingListener);
 
-                    // Roll immediately: with animations on, the roll would
-                    // fire after this listener has already been removed.
-                    clickButton("animations-toggle");
-
-                    try {
-                        startDialogResponder();
-                        clickButton("roll-button");
-                    } finally {
-                        engine.removeListener(failingListener);
-                    }
+                    startDialogResponder();
+                    clickButton("roll-button");
 
                     assertSame(boardView, frame.getContentPane());
                     assertTrue(frame.isShowing());

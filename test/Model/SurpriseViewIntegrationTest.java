@@ -23,7 +23,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
@@ -49,18 +48,22 @@ class SurpriseViewIntegrationTest {
     }
 
     @Test
-    void observerDisplaysTheSurpriseNameWithoutAnimations()
-            throws Exception {
+    void observerDisplaysTheSurpriseNameAfterAnimations() throws Exception {
+        CountDownLatch finished = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            create(20, false);
+            create(20);
             engine.movePiece(0);
 
-            JLabel label = named(
-                    view, JLabel.class, "surprise-info");
+            view.whenVisualEffectsFinish(finished::countDown);
+        });
 
-            assertTrue(label.getText().contains(
-                    SurpriseType.RETURN_TO_CASTLE.displayName()));
+        assertTrue(finished.await(7, TimeUnit.SECONDS));
+
+        SwingUtilities.invokeAndWait(() -> {
+            JLabel label = named(view, JLabel.class, "surprise-info");
+
+            assertTrue(label.getText().contains(SurpriseType.RETURN_TO_CASTLE.displayName()));
 
             assertTrue(label.getText().contains("דור"));
             assertTrue(label.getParent().isVisible());
@@ -72,11 +75,20 @@ class SurpriseViewIntegrationTest {
     void opponentSelectionShowsInstructionsAndForwardsTheClickedPawn()
             throws Exception {
 
+        CountDownLatch selectionReady = new CountDownLatch(1);
+        CountDownLatch finished = new CountDownLatch(1);
+
         SwingUtilities.invokeAndWait(() -> {
-            create(10, false);
+            create(10);
             engine.state().piece(4).moveTo(10);
             engine.movePiece(0);
 
+            view.whenVisualEffectsFinish(selectionReady::countDown);
+        });
+
+        assertTrue(selectionReady.await(7, TimeUnit.SECONDS));
+
+        SwingUtilities.invokeAndWait(() -> {
             assertTrue(named(view, JLabel.class, "surprise-info")
                     .getText().contains("בחר כלי יריב"));
 
@@ -98,17 +110,23 @@ class SurpriseViewIntegrationTest {
             assertEquals(7, engine.state().piece(4).step());
             assertEquals(1, engine.state().currentPlayerIndex());
 
+            view.whenVisualEffectsFinish(finished::countDown);
+        });
+
+        assertTrue(finished.await(7, TimeUnit.SECONDS));
+
+        SwingUtilities.invokeAndWait(() -> {
             assertTrue(named(view, JButton.class, "roll-button")
                     .isEnabled());
         });
     }
-
+    
     @Test
     void firstMovementIsRetainedAndVisualSnapshotsDoNotChangeTheModel()
             throws Exception {
 
         SwingUtilities.invokeAndWait(() -> {
-            create(20, true);
+            create(20);
             engine.movePiece(0);
 
             assertTrue(engine.state().piece(0).isInCastle());
@@ -140,7 +158,7 @@ class SurpriseViewIntegrationTest {
         CountDownLatch finished = new CountDownLatch(1);
 
         SwingUtilities.invokeAndWait(() -> {
-            create(30, true);
+            create(30);
             engine.movePiece(0);
 
             view.whenVisualEffectsFinish(finished::countDown);
@@ -176,50 +194,19 @@ class SurpriseViewIntegrationTest {
     }
 
     @Test
-    void disablingAnimationsCompletesTheWholePendingSequenceOnce()
-            throws Exception {
-
-        AtomicInteger completions = new AtomicInteger();
-
-        SwingUtilities.invokeAndWait(() -> {
-            create(20, true);
-            engine.movePiece(0);
-
-            view.whenVisualEffectsFinish(
-                    completions::incrementAndGet);
-
-            named(view, JCheckBox.class, "animations-toggle")
-                    .doClick(0);
-
-            assertEquals(1, completions.get());
-            assertFalse(canvas().isBusy());
-            assertNull(field(view, "surpriseTimer"));
-
-            assertTrue(named(view, JButton.class, "roll-button")
-                    .isEnabled());
-
-            assertTrue(named(view, JLabel.class, "surprise-info")
-                    .getText().contains(
-                            SurpriseType.RETURN_TO_CASTLE
-                                    .displayName()));
-        });
-    }
-
-    @Test
     void navigatingAwayDiscardsThePendingCompletionCallback()
             throws Exception {
 
         AtomicInteger completions = new AtomicInteger();
 
         SwingUtilities.invokeAndWait(() -> {
-            create(30, true);
+            create(30);
             engine.movePiece(0);
 
             view.whenVisualEffectsFinish(
                     completions::incrementAndGet);
 
             view.stopClock();
-            canvas().setAnimationsEnabled(false);
 
             assertEquals(0, completions.get());
             assertFalse(canvas().isBusy());
@@ -234,7 +221,7 @@ class SurpriseViewIntegrationTest {
         });
     }
 
-    private void create(int ticket, boolean animations) {
+    private void create(int ticket) {
         Board base = BoardFactory.create(
                 Difficulty.EASY, new Random(1));
 
@@ -309,11 +296,6 @@ class SurpriseViewIntegrationTest {
 
         view.onStateChanged(engine.state());
         engine.addListener(view);
-
-        if (!animations) {
-            named(view, JCheckBox.class, "animations-toggle")
-                    .doClick(0);
-        }
     }
 
     private BoardCanvas canvas() {

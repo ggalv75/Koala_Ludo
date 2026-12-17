@@ -94,49 +94,55 @@ public final class VisualContractsTest {
         return image;
     }
 
-    /** Verify legal-piece highlights pulse only with animations enabled. */
-    private static void highlightedPiecePulsesAndReducedMotionIsStable() throws Exception {
+    /** Verify that legal-piece highlights pulse across animation frames. */
+    private static void highlightedPiecePulses() throws Exception {
         Dice fixedSix = new Dice(new Random(13)) {
             /** Supply the same opening six without relying on random luck. */
             @Override public DiceRoll roll() { return new DiceRoll(6); }
         };
+
         GameEngine engine = new GameEngine(Difficulty.EASY, List.of("Koala", "Panda"),
                 List.of(PlayerColor.RED, PlayerColor.BLUE), new Random(7), fixedSix, Clock.systemUTC());
+
         engine.rollDice();
-        check(!engine.state().legalMoves().isEmpty(), "Opening six must have legal pieces to highlight");
+        check(!engine.state().legalMoves().isEmpty(),
+                "Opening six must have legal pieces to highlight");
+
         AtomicReference<BoardCanvas> canvasRef = new AtomicReference<>();
+
         SwingUtilities.invokeAndWait(() -> {
             BoardCanvas canvas = new BoardCanvas(id -> { });
             canvas.setSize(640, 640);
             canvas.setState(engine.state());
-            canvas.setAnimationsEnabled(false);
             canvasRef.set(canvas);
         });
+
         BoardCanvas canvas = canvasRef.get();
         AtomicReference<BufferedImage> first = new AtomicReference<>();
         AtomicReference<BufferedImage> second = new AtomicReference<>();
+
         try {
-            SwingUtilities.invokeAndWait(() -> first.set(render(canvas)));
-            Thread.sleep(110);
-            SwingUtilities.invokeAndWait(() -> second.set(render(canvas)));
-            check(Arrays.equals(first.get().getRGB(0, 0, 640, 640, null, 0, 640),
-                    second.get().getRGB(0, 0, 640, 640, null, 0, 640)),
-                    "Reduced-motion highlight must have a stable appearance");
-            SwingUtilities.invokeAndWait(() -> canvas.setAnimationsEnabled(true));
             boolean differenceObserved = false;
+
             for (int i = 0; i < 6 && !differenceObserved; i++) {
                 SwingUtilities.invokeAndWait(() -> first.set(render(canvas)));
                 Thread.sleep(115);
                 SwingUtilities.invokeAndWait(() -> second.set(render(canvas)));
-                differenceObserved = !Arrays.equals(first.get().getRGB(0, 0, 640, 640, null, 0, 640),
+
+                differenceObserved = !Arrays.equals(
+                        first.get().getRGB(0, 0, 640, 640, null, 0, 640),
                         second.get().getRGB(0, 0, 640, 640, null, 0, 640));
             }
-            check(differenceObserved, "Legal-piece highlighting must pulse across animation frames");
+
+            check(differenceObserved,
+                    "Legal-piece highlighting must pulse across animation frames");
+
         } finally {
             SwingUtilities.invokeAndWait(canvas::stopEffects);
         }
+
         passed++;
-        System.out.println("PASS selected-piece pulse and reduced-motion fallback");
+        System.out.println("PASS selected-piece pulse");
     }
 
     /** Run additional visual contract checks and summarize their outcome. */
@@ -145,7 +151,7 @@ public final class VisualContractsTest {
         everyPieceNumberHasDistinctBadge();
         dieRejectsImpossibleDisplayValues();
         dieAnimationRejectsOffEdtCalls();
-        highlightedPiecePulsesAndReducedMotionIsStable();
+        highlightedPiecePulses();
         System.out.printf("RESULT VisualContractsTest: %d/4 passed%n", passed);
     }
 }

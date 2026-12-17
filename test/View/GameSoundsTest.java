@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 
 import Model.Difficulty;
 import Model.GameEngine;
-import Model.GameState;
 import Model.Move;
 import Model.Piece;
 import Model.PlayerColor;
@@ -69,8 +68,19 @@ class GameSoundsTest {
     @DisplayName("Rolling the die plays the dice sound once")
     void rollPlaysDiceSound() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            byName(view, "animations-toggle").doClick(0);
             byName(view, "roll-button").doClick(0);
+            assertEquals(1, sounds.count(SoundEffect.DICE_ROLL));
+        });
+
+        long deadline = System.currentTimeMillis() + 5000;
+        int[] current = {0};
+
+        while (current[0] == 0 && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+            SwingUtilities.invokeAndWait(() -> current[0] = rollCalls);
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
             assertEquals(1, rollCalls);
             assertEquals(1, sounds.count(SoundEffect.DICE_ROLL));
         });
@@ -108,17 +118,6 @@ class GameSoundsTest {
     }
 
     @Test
-    @DisplayName("With animations off a move still plays one step sound")
-    void stepSoundWithoutAnimation() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            byName(view, "animations-toggle").doClick(0);
-            view.onPieceMoved(new Move(0, 0, 3, false, false));
-            view.onStateChanged(engine.state());
-            assertEquals(1, sounds.count(SoundEffect.STEP));
-        });
-    }
-
-    @Test
     @DisplayName("The music and sound switches change the shared setting and their own look")
     void togglesSwitchSounds() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -130,7 +129,6 @@ class GameSoundsTest {
             assertFalse(music.isSelected());
             effects.doClick(0);
             assertFalse(sounds.isEffectsOn());
-            byName(view, "animations-toggle").doClick(0);
             byName(view, "roll-button").doClick(0);
             assertEquals(0, sounds.count(SoundEffect.DICE_ROLL), "muted effects must stay silent");
         });
