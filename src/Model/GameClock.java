@@ -12,13 +12,22 @@ import java.util.Objects;
  */
 public final class GameClock {
     private final Clock clock;
-    private final Instant start;
+    private Instant start;
     private Instant end;
 
     /** Start timing the game using the supplied clock. */
     public GameClock(Clock clock) {
         this.clock = Objects.requireNonNull(clock);
         this.start = clock.instant();
+    }
+
+    /**
+     * FR-48: count the game from now. Used when the board appears, so the time spent preparing the
+     * game before it (loading the question bank, building the board) is not part of its duration.
+     * A stopped clock is not changed.
+     */
+    void restart() {
+        if (!isStopped()) start = clock.instant();
     }
 
     /** Return elapsed game seconds, frozen after the game ends. */
