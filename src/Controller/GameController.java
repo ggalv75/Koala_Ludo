@@ -197,6 +197,7 @@ public final class GameController {
 			/** Save the finished game, then show the final result. */
 			@Override
 			public void onGameOver(GameResult result) {
+				window.setCloseEnabled(false);
 				saveToHistory(result);
 				showResults(result);
 			}
@@ -244,8 +245,13 @@ public final class GameController {
 
 	/** Ask the player before discarding the current game. */
 	private void confirmLeaveGame() {
+		GameEngine current = engine;
+		if (current == null || current.state().phase() == GameState.Phase.GAME_OVER)
+			return;
+
 		if (Dialogs.confirm(window.component(), "יציאה מהמשחק", "המשחק הנוכחי לא יישמר. לחזור למסך הפתיחה?",
-				"כן, לצאת", "לא, להמשיך לשחק")) {
+				"כן, לצאת", "לא, להמשיך לשחק")
+				&& engine == current && current.state().phase() != GameState.Phase.GAME_OVER) {
 			showMainMenu();
 		}
 	}
@@ -280,6 +286,7 @@ public final class GameController {
 		Dialogs.info(window.component(), "סיום המשחק", "המנצח/ת: " + result.winner().name());
 		leaveCurrentGame();
 		window.showScreen(new ResultsView(result, this::showMainMenu));
+		window.setCloseEnabled(true);
 	}
 
 	/** Dispose game views and remove their observers. */

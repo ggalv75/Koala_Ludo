@@ -27,6 +27,35 @@ class AdminLoginDialogTest {
     }
 
     @Test
+    void storeFailureDoesNotConsumeAnAttemptOrExposeDetails() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AdminLoginDialog login = new AdminLoginDialog(null, (user, secret) -> {
+                if (passwordsSeen.isEmpty()) {
+                    passwordsSeen.add(secret);
+                    throw new IllegalStateException("private database details",
+                            new java.sql.SQLException("connection failed"));
+                }
+                return true;
+            });
+            try {
+                login.fill("admin", "sample");
+                login.submit();
+                assertEquals(AdminLoginDialog.Outcome.CANCELLED, login.outcome());
+                assertEquals(0, login.failedAttempts());
+                assertEquals("לא ניתן לאמת את פרטי הכניסה כרגע. נסו שוב.", login.errorText());
+                assertArrayEquals(new char[6], passwordsSeen.get(0));
+                login.submit();
+                assertEquals("יש להזין שם משתמש וסיסמה.", login.errorText());
+                login.fill("admin", "sample");
+                login.submit();
+                assertEquals(AdminLoginDialog.Outcome.AUTHENTICATED, login.outcome());
+            } finally {
+                login.dispose();
+            }
+        });
+    }
+
+    @Test
     void correctDetailsAuthenticate() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             AdminLoginDialog dialog = dialog();
