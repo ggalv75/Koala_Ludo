@@ -1,6 +1,7 @@
 package View;
 
 import Model.QuestionLevel;
+import Model.QuestionManagementService.RuleViolation;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -15,6 +16,8 @@ import java.awt.event.MouseEvent;
 import java.text.Bidi;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
@@ -744,6 +747,12 @@ public class QuestionManagementView extends JPanel {
             else gateway.updateQuestion(id, draft);
             if (reload(id)) message("השאלה נשמרה בהצלחה.", false);
             else message("השאלה נשמרה, אך רשימת השאלות לא נטענה.", true);
+        } catch (RuleViolation violation) {
+            // Only explicitly recognized business-rule messages are safe to display.
+            message(switch (violation.reason()) {
+                case DUPLICATE_ANSWERS -> "כל ארבע התשובות חייבות להיות שונות זו מזו.";
+                case LAST_QUESTION_AT_LEVEL -> "לא ניתן לשנות את רמת הקושי של השאלה האחרונה ברמה. יש להשאיר לפחות שאלה אחת בכל רמת קושי.";
+            }, true);
         } catch (Exception ex) {
             // Do not expose database details or credentials through the UI.
             message("לא ניתן לשמור את השאלה. יש לבדוק הרשאה או נתונים.", true);
@@ -757,6 +766,12 @@ public class QuestionManagementView extends JPanel {
             gateway.deleteQuestion(id);
             if (reload(null)) message("השאלה נמחקה בהצלחה.", false);
             else message("השאלה נמחקה, אך רשימת השאלות לא נטענה.", true);
+        } catch (RuleViolation violation) {
+            if (violation.reason() == RuleViolation.Reason.LAST_QUESTION_AT_LEVEL) {
+                message("לא ניתן למחוק את השאלה האחרונה ברמת קושי זו. יש להשאיר לפחות שאלה אחת בכל רמת קושי.", true);
+            } else {
+                message("לא ניתן למחוק את השאלה. יש לבדוק הרשאה או לנסות שוב.", true);
+            }
         } catch (Exception ex) {
             message("לא ניתן למחוק את השאלה. יש לבדוק הרשאה או לנסות שוב.", true);
         }
@@ -780,6 +795,10 @@ public class QuestionManagementView extends JPanel {
             if (options == null || options.size() != 4) return "נדרשות ארבע תשובות.";
             for (String option : options) {
                 if (option == null || option.isBlank()) return "יש למלא את כל ארבע התשובות.";
+            }
+            Set<String> unique = new HashSet<>();
+            for (String option : options) {
+                if (!unique.add(option.strip())) return "כל ארבע התשובות חייבות להיות שונות זו מזו.";
             }
             if (level == null) return "יש לבחור רמת קושי.";
             if (correctIndex < 0 || correctIndex >= 4) return "יש לבחור תשובה נכונה אחת.";

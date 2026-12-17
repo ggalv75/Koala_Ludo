@@ -1,6 +1,7 @@
 package View;
 
 import Model.QuestionLevel;
+import Model.QuestionManagementService.RuleViolation;
 import View.QuestionManagementView;
 import View.QuestionManagementView.AdminQuestion;
 import View.QuestionManagementView.QuestionDraft;
@@ -277,6 +278,83 @@ class QuestionManagementViewTest {
         });
     }
 
+    @Test
+    @DisplayName("UT-D-15: reject duplicate answers on add")
+    void rejectsIdenticalAnswersOnAdd() throws Exception {
+        onEdt(() -> {
+            click("הוספה");
+            fillForm(NEW);
+            field("option1").setText(NEW.options().get(0));
+            click("שמירה");
+            assertRejected("כל ארבע התשובות חייבות להיות שונות זו מזו.");
+        });
+    }
+
+    @Test
+    @DisplayName("UT-D-16: reject duplicate answers after stripping spaces on edit")
+    void rejectsDuplicateAnswersWhenEditing() throws Exception {
+        onEdt(() -> {
+            table().setRowSelectionInterval(1, 1);
+            click("עריכה");
+            field("option1").setText("  " + SECOND.options().get(0) + "  ");
+            click("שמירה");
+            assertRejected("כל ארבע התשובות חייבות להיות שונות זו מזו.");
+            assertEquals(SECOND, gateway.find(20).draft());
+        });
+    }
+
+    @Test
+    @DisplayName("UT-D-17: explain why deletion of the last question is blocked")
+    void showsSpecificLastQuestionDeleteError() throws Exception {
+        onEdt(() -> {
+            gateway.deleteFailure = new RuleViolation(RuleViolation.Reason.LAST_QUESTION_AT_LEVEL);
+            table().setRowSelectionInterval(1, 1);
+            click("מחיקה");
+            assertEquals(1, gateway.deleteCalls);
+            assertEquals(2, table().getRowCount());
+            assertEquals(SECOND, gateway.find(20).draft());
+            assertMessage("לא ניתן למחוק את השאלה האחרונה ברמת קושי זו. יש להשאיר לפחות שאלה אחת בכל רמת קושי.", true);
+        });
+    }
+
+    @Test
+    @DisplayName("UT-D-18: explain why the last question cannot change difficulty")
+    void showsSpecificLastQuestionEditError() throws Exception {
+        onEdt(() -> {
+            gateway.updateFailure = new RuleViolation(RuleViolation.Reason.LAST_QUESTION_AT_LEVEL);
+            table().setRowSelectionInterval(1, 1);
+            click("עריכה");
+            fillForm(NEW);
+            click("שמירה");
+            assertEquals(1, gateway.updateCalls);
+            assertEquals(SECOND, gateway.find(20).draft());
+            assertTrue(button("שמירה").isEnabled());
+            assertForm(NEW);
+            assertMessage("לא ניתן לשנות את רמת הקושי של השאלה האחרונה ברמה. יש להשאיר לפחות שאלה אחת בכל רמת קושי.", true);
+        });
+    }
+
+    @Test
+    @DisplayName("UT-D-19: handle an unexpected delete failure without exposing details")
+    void unexpectedDeleteFailureRemainsGeneric() throws Exception {
+        onEdt(() -> {
+            gateway.deleteFailure = new IllegalStateException("Internal database error");
+            table().setRowSelectionInterval(1, 1);
+            click("מחיקה");
+            assertEquals(2, table().getRowCount());
+            assertEquals(SECOND, gateway.find(20).draft());
+            assertMessage("לא ניתן למחוק את השאלה. יש לבדוק הרשאה או לנסות שוב.", true);
+        });
+    }
+
+    @Test
+    @DisplayName("UT-D-20: accept case-sensitive programming answers")
+    void allowsDistinctCaseSensitiveAnswers() {
+        assertEquals("", QuestionManagementView.QuestionManagementValidator.validate(
+                "Java", "Which identifier is valid here?", List.of("Value", "value", "VALUE", "other"),
+                QuestionLevel.HARD, 1));
+    }
+
     /** Read the actual Swing components without reflection or production-code changes. */
     private <T extends Component> List<T> components(Container root, Class<T> type) {
         List<T> result = new ArrayList<>();
@@ -368,6 +446,7 @@ class QuestionManagementViewTest {
         private int addCalls, updateCalls, deleteCalls;
         private int lastUpdatedId, lastDeletedId;
         private boolean failSave, denyRead;
+        private RuntimeException updateFailure, deleteFailure;
 
         @Override
         public List<AdminQuestion> getAllQuestions() {
@@ -386,6 +465,7 @@ class QuestionManagementViewTest {
         public void updateQuestion(int id, QuestionDraft draft) {
             updateCalls++;
             lastUpdatedId = id;
+            if (updateFailure != null) throw updateFailure;
             for (int i = 0; i < rows.size(); i++) {
                 if (rows.get(i).id() == id) {
                     rows.set(i, new AdminQuestion(id, draft));
@@ -399,6 +479,7 @@ class QuestionManagementViewTest {
         public void deleteQuestion(int id) {
             deleteCalls++;
             lastDeletedId = id;
+            if (deleteFailure != null) throw deleteFailure;
             if (!rows.removeIf(row -> row.id() == id))
                 throw new IllegalArgumentException("Unknown test question: " + id);
         }
