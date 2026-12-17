@@ -95,7 +95,8 @@ public final class TurnManager {
      * FR-44, FR-25: the special UltraBoost throw belongs to the owner of the piece that drew it.
      * For the current player it comes right after the move. For another player (a piece moved there
      * in a chain, e.g. by FR-40) it cannot be "immediate" in someone else's turn, so it becomes the
-     * first throw of that player's next turn. This is a team decision; the files do not cover it.
+     * first throw of that player's next turn, and the player's regular throw still follows it
+     * (see {@link #passTurn}). This is a team decision; the files do not cover it.
      */
     static void grantSpecialRoll(GameState state, Player player) {
         if (player == state.currentPlayer()) {
@@ -125,8 +126,11 @@ public final class TurnManager {
     /**
      * FR-18, FR-46, FR-22: the turn passes to the next player in order who has not finished.
      * A player marked to lose a turn is skipped once. A deferred UltraBoost throw (FR-44) starts the
-     * new player's turn. Only the active roll is cleared; the die
-     * keeps showing {@link GameState#latestRoll()}.
+     * new player's turn. The project file calls it an extra turn ("תור נוסף"), so it does not take
+     * the place of the player's own turn: the regular throw is kept and comes right after it, also
+     * when the special throw has no legal move. A lost turn (FR-22) drawn during the special throw
+     * cancels that kept throw instead of a later turn, as for a kept six (5 December clarification).
+     * Only the active roll is cleared; the die keeps showing {@link GameState#latestRoll()}.
      */
     static void passTurn(GameState state) {
         List<Player> players = state.players();
@@ -148,7 +152,10 @@ public final class TurnManager {
 
         state.setCurrentPlayerIndex(next);
         turn.startNewTurn();
-        if (turn.takeDeferredSpecialRoll(next)) turn.setSpecialRollPending(true);
+        if (turn.takeDeferredSpecialRoll(next)) {
+            turn.setSpecialRollPending(true);
+            turn.oweExtraRoll(); // the regular throw of this turn, after the special one
+        }
         state.setLastRoll(null);
         state.setLegalMoves(List.of());
         state.setPhase(GameState.Phase.WAITING_FOR_ROLL);

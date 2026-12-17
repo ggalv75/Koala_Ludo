@@ -68,6 +68,7 @@ public final class GameController {
 		Path file = Path.of(System.getProperty("java.io.tmpdir"),
 				"koala-ludo-history-" + System.nanoTime() + ".csv");
 		file.toFile().deleteOnExit();
+		Path.of(file + ".lock").toFile().deleteOnExit(); // made by the first save (HistoryFileLock)
 		return file;
 	}
 
@@ -207,6 +208,8 @@ public final class GameController {
 			}
 		});
 		window.showScreen(boardView);
+		// FR-48: the game time starts now that the board is on the screen, not when loading began.
+		engine.boardShown();
 		boardView.onStateChanged(engine.state());
 	}
 

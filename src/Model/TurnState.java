@@ -5,13 +5,14 @@ import java.util.Set;
 
 /**
  * Turn bookkeeping that is not part of the board: the six streak (FR-20), a pending
- * UltraBoost surprise throw (FR-21), one kept for another player's next turn (FR-44), an extra roll kept for later (FR-19) and players who lose
- * their next turn (FR-22). Changed only through {@link TurnManager}.
+ * UltraBoost surprise throw (FR-21), one kept for another player's next turn (FR-44), throws kept
+ * for later in the turn (FR-19, FR-44) and players who lose their next turn (FR-22).
+ * Changed only through {@link TurnManager}.
  */
 final class TurnState {
     private int consecutiveSixes;
     private boolean specialRollPending;
-    private boolean extraRollOwed;
+    private int extraRollsOwed;
     private boolean turnForfeited;
     private final Set<Integer> playersLosingNextTurn = new HashSet<>();
     private final Set<Integer> playersWithDeferredSpecialRoll = new HashSet<>();
@@ -42,22 +43,29 @@ final class TurnState {
     /** Returns true once for a player whose deferred surprise throw starts this turn, and clears it. */
     boolean takeDeferredSpecialRoll(int playerIndex) { return playersWithDeferredSpecialRoll.remove(playerIndex); }
 
-    /** FR-19: a six whose extra roll waits until the surprise throw is done. */
-    void oweExtraRoll() { extraRollOwed = true; }
+    /**
+     * A throw that waits until the surprise throw is done: the extra roll of a six (FR-19), or the
+     * regular throw of a turn that starts with a deferred UltraBoost throw (FR-44). They add up, so
+     * a player who is owed both gets both.
+     */
+    void oweExtraRoll() { extraRollsOwed++; }
 
-    /** Returns true once if an extra roll is owed, and clears it. */
+    /** Returns true for each owed throw, once, and uses it up. */
     boolean takeOwedExtraRoll() {
-        boolean owed = extraRollOwed;
-        extraRollOwed = false;
-        return owed;
+        if (extraRollsOwed == 0) return false;
+        extraRollsOwed--;
+        return true;
     }
+
+    /** Number of throws still owed in this turn. */
+    int owedExtraRolls() { return extraRollsOwed; }
 
     /** FR-22: the current player lost the turn, so any extra roll in this turn is cancelled. */
     boolean turnForfeited() { return turnForfeited; }
 
     /** Whether the penalty consumes an earned six bonus instead of a future turn. */
     boolean cancelsExtraRoll(boolean isCurrentPlayer, boolean sixEarnedExtraRoll) {
-        return isCurrentPlayer && (sixEarnedExtraRoll || extraRollOwed);
+        return isCurrentPlayer && (sixEarnedExtraRoll || extraRollsOwed > 0);
     }
 
     /** FR-22: an earned six bonus satisfies the penalty; otherwise skip the next regular turn. */
@@ -71,7 +79,7 @@ final class TurnState {
         if (isCurrentPlayer) {
             turnForfeited = true;
             specialRollPending = false;
-            extraRollOwed = false;
+            extraRollsOwed = 0;
         }
         return cancelsExtraRoll;
     }
@@ -86,7 +94,7 @@ final class TurnState {
     void startNewTurn() {
         consecutiveSixes = 0;
         specialRollPending = false;
-        extraRollOwed = false;
+        extraRollsOwed = 0;
         turnForfeited = false;
     }
 }

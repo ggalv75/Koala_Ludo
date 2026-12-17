@@ -23,6 +23,10 @@ public final class GameEngine {
     private final DiceThrow surpriseThrow;
 
     private final GameClock gameClock;
+
+    /** FR-48: set once the board is on the screen and the game time has started from that moment. */
+    private boolean boardShown;
+
     private final Dice dice;
     private final SurpriseSelector surpriseSelector;
 
@@ -145,6 +149,18 @@ public final class GameEngine {
     /** Game time for the clock on the board (FR-48). */
     public long elapsedSeconds() {
         return gameClock.elapsedSeconds();
+    }
+
+    /**
+     * FR-48: the game is timed "from showing the board". The Controller calls this right after the
+     * board is put on the screen, so the time it took to load the question bank and build the board
+     * is not counted. Only the first call before the first throw restarts the clock; later calls,
+     * and calls after a throw, change nothing, so the time of a game in progress is never lost.
+     */
+    public void boardShown() {
+        if (boardShown || state.latestRoll() != null || state.phase() != GameState.Phase.WAITING_FOR_ROLL) return;
+        boardShown = true;
+        gameClock.restart();
     }
 
     /** Register an observer for game events. */
