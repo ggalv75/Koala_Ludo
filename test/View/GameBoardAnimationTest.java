@@ -10,7 +10,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
@@ -88,34 +87,33 @@ class GameBoardAnimationTest {
     }
 
     @Test
-    void disablingAnimationsReenablesRollButton()
+    void doubleClickDuringDiceAnimationTriggersOnlyOneRoll()
             throws Exception {
 
         SwingUtilities.invokeAndWait(() -> {
             JButton rollButton = findRollButton();
-            JCheckBox animations = findAnimationsCheckbox();
-
-            assertTrue(animations.isSelected());
-
-            startFinishAnimation();
-
-            assertTrue(findCanvas().isBusy());
-            assertFalse(rollButton.isEnabled());
-
-            animations.doClick(0);
-
-            assertFalse(animations.isSelected());
-            assertFalse(findCanvas().isBusy());
 
             assertEquals(GameState.Phase.WAITING_FOR_ROLL,
                     state.phase());
 
-            assertTrue(rollButton.isEnabled(),
-                    "לאחר כיבוי האנימציה, ניתן להטיל בתור המתאים");
+            assertTrue(rollButton.isEnabled());
 
             rollButton.doClick(0);
 
-            assertEquals(1, rollCalls);
+            assertFalse(rollButton.isEnabled(),
+                    "Roll button must be disabled during dice animation");
+
+            rollButton.doClick(0);
+
+            assertEquals(0, rollCalls,
+                    "Roll must wait until the animation finishes");
+        });
+
+        awaitRollCalls(1);
+
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals(1, rollCalls,
+                    "Double clicking must trigger only one roll");
         });
     }
 
@@ -151,7 +149,7 @@ class GameBoardAnimationTest {
             rollButton.doClick(0);
         });
 
-        // With animations on, the roll reaches the Controller after the die stops.
+        // The roll reaches the Controller after the die animation finishes.
         awaitRollCalls(1);
     }
 
@@ -179,21 +177,6 @@ class GameBoardAnimationTest {
 
         assertEquals(1, matches.size(),
                 "צריך להימצא כפתור הטלה אחד");
-
-        return matches.get(0);
-    }
-
-    private JCheckBox findAnimationsCheckbox() {
-        List<JCheckBox> matches =
-                findComponents(view, JCheckBox.class)
-                        .stream()
-                        .filter(checkbox ->
-                                "animations-toggle"
-                                        .equals(checkbox.getName()))
-                        .toList();
-
-        assertEquals(1, matches.size(),
-                "צריכה להימצא תיבת בחירה אחת לאנימציות");
 
         return matches.get(0);
     }

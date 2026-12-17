@@ -81,7 +81,6 @@ public final class VisualEffectsSmokeTest {
             canvas.setSize(640, 640);
             engine.rollDice();
             canvas.setState(engine.state());
-            canvas.setAnimationsEnabled(false); // deterministic image comparison
             BufferedImage before = render(canvas);
             int cell = (640 - 20) / 15;
             int origin = (640 - cell * 15) / 2;
@@ -132,24 +131,7 @@ public final class VisualEffectsSmokeTest {
             System.out.println("PASS release and step movement animate without modifying Model");
         });
 
-        // Test 3: disable animation, no busy state and immediate gameplay.
-        edt(() -> {
-            GameEngine engine = engine(6);
-            BoardCanvas canvas = new BoardCanvas(id -> {});
-            canvas.setSize(640, 640);
-            canvas.setState(engine.state());
-            canvas.setAnimationsEnabled(false);
-            engine.rollDice();
-            Move release = MoveValidator.legalMoves(engine.state(), new DiceRoll(6)).get(0);
-            canvas.setState(engine.state(), release);
-            check(!canvas.isBusy(), "reduced-motion mode skips animations");
-            render(canvas);
-            canvas.stopEffects();
-            passed++;
-            System.out.println("PASS reduced-motion fallback");
-        });
-
-        // Test 4: final move waits until its finish celebration completes.
+        // Test 3: final move waits until its finish celebration completes.
         CountDownLatch finishDone = new CountDownLatch(1);
         AtomicBoolean wasBusyAtGameOver = new AtomicBoolean(false);
         AtomicReference<GameBoardView> finalBoard = new AtomicReference<>();
@@ -182,7 +164,7 @@ public final class VisualEffectsSmokeTest {
             passed++;
             System.out.println("PASS finishing sparkle and deferred results");
         });
-        // Test 5: leaving the screen cancels callbacks, preventing a stale results dialog.
+        // Test 4: leaving the screen cancels callbacks, preventing a stale results dialog.
         edt(() -> {
             GameEngine engine = engine(6);
             BoardCanvas canvas = new BoardCanvas(id -> {});
@@ -197,22 +179,7 @@ public final class VisualEffectsSmokeTest {
             System.out.println("PASS leaving the board cancels deferred callbacks");
         });
 
-        // Test 6: the animation option can be switched off safely during a movement.
-        edt(() -> {
-            GameEngine engine = engine(6);
-            BoardCanvas canvas = new BoardCanvas(id -> {});
-            canvas.setSize(640, 640);
-            engine.rollDice();
-            canvas.setState(engine.state(), MoveValidator.legalMoves(engine.state(), new DiceRoll(6)).get(0));
-            AtomicBoolean completed = new AtomicBoolean(false);
-            canvas.whenEffectsFinish(() -> completed.set(true));
-            canvas.setAnimationsEnabled(false);
-            check(!canvas.isBusy() && completed.get(), "disable should complete queued movement immediately");
-            canvas.stopEffects();
-            passed++;
-            System.out.println("PASS animation toggle during movement");
-        });
-        System.out.printf("RESULT VisualEffectsSmokeTest: %d/%d passed%n", passed, 6);
+        System.out.printf("RESULT VisualEffectsSmokeTest: %d/%d passed%n", passed, 4);
     }
 
     /** Find the game board component inside the Swing window. */

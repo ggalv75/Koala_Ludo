@@ -60,9 +60,7 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     private record SurpriseVisual(SurpriseEvent event) implements VisualEvent { }
 
-    private record VisualFrame(GameState state,VisualEvent event,
-                               Map<Integer,Integer> steps) { }
-    private boolean animationsEnabled = true;
+    private record VisualFrame(GameState state,VisualEvent event, Map<Integer,Integer> steps) { }
     private final GameSounds sounds;
 
     /** Board without audio (used by tests and anywhere sound is not needed). */
@@ -273,27 +271,6 @@ public final class GameBoardView extends JPanel implements GameListener {
         turn.setHorizontalAlignment(SwingConstants.RIGHT);
         turn.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         info.add(turn,BorderLayout.CENTER);
-        JCheckBox animations = new JCheckBox("אנימציות משחק וקובייה",true);
-        animations.setName("animations-toggle");
-        animations.setOpaque(false);
-        animations.setFont(Theme.font(12,false));
-        animations.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        animations.addActionListener(e -> {
-            animationsEnabled = animations.isSelected();
-            boolean waitingOnSurprise = surpriseTimer != null;
-            if (!animationsEnabled && surpriseTimer != null) {
-                surpriseTimer.stop();
-                surpriseTimer = null;
-            }
-            canvas.setAnimationsEnabled(animationsEnabled);
-            if (!animationsEnabled && waitingOnSurprise) advanceVisualSequence();
-            if (!animationsEnabled) {
-                die.finishRollAnimation();
-                multiplierDie.finishRollAnimation();
-            }
-            updateRollButton();
-        });
-        info.add(animations,BorderLayout.SOUTH);
         side.add(fullWidth(info,125));
         side.add(Box.createVerticalStrut(10));
         JPanel dice = roundedPanel(new BorderLayout(0,8),new Color(255,254,250),Theme.KOALA_BORDER);
@@ -520,23 +497,19 @@ public final class GameBoardView extends JPanel implements GameListener {
             if (frame.event() instanceof SurpriseVisual surprise) {
                 canvas.setState(frame.state(),null,null,null,frame.steps());
                 showSurprise(surprise.event(),frame.state());
-                if (animationsEnabled) {
-                    surpriseTimer = new Timer(1100,event -> {
-                        Timer source = (Timer) event.getSource();
-                        source.stop();
-                        if (source != surpriseTimer) return;
-                        surpriseTimer = null;
-                        advanceVisualSequence();
-                    });
-                    surpriseTimer.setRepeats(false);
-                    surpriseTimer.start();
-                    updateRollButton();
-                    return;
-                }
-                continue;
+                surpriseTimer = new Timer(1100,event -> {
+                    Timer source = (Timer) event.getSource();
+                    source.stop();
+                    if (source != surpriseTimer) return;
+                    surpriseTimer = null;
+                    advanceVisualSequence();
+                });
+                surpriseTimer.setRepeats(false);
+                surpriseTimer.start();
+                updateRollButton();
+                return;
             }
             MovementVisual movement = (MovementVisual) frame.event();
-            if (movement.move != null && !animationsEnabled) sounds.play(SoundEffect.STEP);
             canvas.setState(frame.state(),movement.move,movement.interaction,
                     movement.playerFinish,frame.steps());
             if (canvas.isBusy()) {
@@ -653,10 +626,7 @@ public final class GameBoardView extends JPanel implements GameListener {
         if (displayedState == null || displayedState.phase() != GameState.Phase.WAITING_FOR_ROLL || visualSequenceRunning || canvas.isBusy() || die.isRolling()) return;
         surpriseCard.setVisible(false);
         sounds.play(SoundEffect.DICE_ROLL);
-        if (!animationsEnabled) {
-            onRoll.run();
-            return;
-        }
+
         // Only the dice of the coming throw tumble; a die left over from an earlier throw stays still.
         if (displayedState.nextThrowMultiplier() != MultiplierDie.NONE) multiplierDie.animateRoll(() -> { });
         die.animateRoll(() -> {

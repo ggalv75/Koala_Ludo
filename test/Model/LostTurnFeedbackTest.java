@@ -11,7 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import javax.swing.JCheckBox;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 
@@ -20,69 +21,133 @@ import View.GameBoardView;
 
 /** Verify the actual Observer message, even after the model advances the turn. */
 class LostTurnFeedbackTest {
+	@Test
+	void sixBonusIsCancelledWithoutSkippingNextRegularTurn() throws Exception {
+	    checkOwnPenalty(6, false, true);
+	}
 
-    @Test
-    void sixBonusIsCancelledWithoutSkippingNextRegularTurn() throws Exception {
-        SwingUtilities.invokeAndWait(() -> checkOwnPenalty(6, false, true));
-    }
+	@Test
+	void ordinaryRollSkipsNextTurn() throws Exception {
+	    checkOwnPenalty(1, false, false);
+	}
 
-    @Test
-    void ordinaryRollSkipsNextTurn() throws Exception {
-        SwingUtilities.invokeAndWait(() -> checkOwnPenalty(1, false, false));
-    }
+	@Test
+	void savedSixBonusIsCancelledAfterSpecialThrow() throws Exception {
+	    checkOwnPenalty(1, true, true);
+	}
+	
+	@Test
+	void opponentPenaltyDoesNotCancelActivePlayersSix() throws Exception {
+	    CountDownLatch finished = new CountDownLatch(1);
+	    GameEngine engine = create(true, 6);
+	    List<SurpriseEvent> events = new ArrayList<>();
+	    GameBoardView[] views = new GameBoardView[1];
 
-    @Test
-    void savedSixBonusIsCancelledAfterSpecialThrow() throws Exception {
-        SwingUtilities.invokeAndWait(() -> checkOwnPenalty(1, true, true));
-    }
+	    try {
+	        SwingUtilities.invokeAndWait(() -> {
+	            GameBoardView view = attachView(engine);
+	            views[0] = view;
 
-    @Test
-    void opponentPenaltyDoesNotCancelActivePlayersSix() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            GameEngine engine = create(true, 6);
-            GameBoardView view = attachView(engine);
-            List<SurpriseEvent> events = observe(engine);
-            try {
-                assertTrue(engine.movePiece(0));
-                assertTrue(engine.selectSurpriseOpponentPiece(4));
-                assertEquals(2, events.size());
-                SurpriseEvent penalty = events.get(1);
-                assertEquals(1, penalty.playerIndex());
-                assertFalse(penalty.extraRollCancelled());
-                assertTrue(find(view, JLabel.class, "surprise-info").getToolTipText()
-                        .contains("הפסד התור הבא"));
-                assertTrue(engine.state().losesNextTurn(engine.state().players().get(1)));
-                assertEquals(0, engine.state().currentPlayerIndex());
-            } finally {
-                view.stopClock();
-            }
-        });
-    }
+	            engine.addListener(new GameListener() {
+	                @Override
+	                public void onSurpriseDrawn(SurpriseEvent event) {
+	                    events.add(event);
+	                }
+	            });
 
-    private static void checkOwnPenalty(int roll, boolean owed, boolean bonusCancelled) {
-        GameEngine engine = create(false, roll);
-        if (owed) engine.state().turnState().oweExtraRoll();
-        List<SurpriseEvent> events = observe(engine);
-        GameBoardView view = attachView(engine);
-        try {
-            assertTrue(engine.movePiece(0));
-            assertEquals(1, events.size());
-            SurpriseEvent event = events.get(0);
-            assertEquals(bonusCancelled, event.extraRollCancelled());
-            assertEquals(bonusCancelled ? "ביטול ההטלה הנוספת (התור הבא כרגיל)"
-                    : "הפסד התור הבא", event.displayName());
-            String message = find(view, JLabel.class, "surprise-info").getToolTipText();
-            assertTrue(message.contains(event.displayName()));
-            assertEquals(!bonusCancelled, engine.state().losesNextTurn(engine.state().players().get(0)));
-            assertEquals(1, engine.state().currentPlayerIndex());
-            TurnManager.passTurn(engine.state());
-            assertEquals(2, engine.state().currentPlayerIndex());
-            TurnManager.passTurn(engine.state());
-            assertEquals(bonusCancelled ? 0 : 1, engine.state().currentPlayerIndex());
-        } finally {
-            view.stopClock();
-        }
-    }
+	            assertTrue(engine.movePiece(0));
+	            assertTrue(engine.selectSurpriseOpponentPiece(4));
+
+	            assertEquals(2, events.size());
+	            SurpriseEvent penalty = events.get(1);
+
+	            assertEquals(1, penalty.playerIndex());
+	            assertFalse(penalty.extraRollCancelled());
+
+	            assertTrue(engine.state().losesNextTurn(
+	                    engine.state().players().get(1)));
+
+	            assertEquals(0, engine.state().currentPlayerIndex());
+
+	            view.whenVisualEffectsFinish(finished::countDown);
+	        });
+
+	        assertTrue(finished.await(10, TimeUnit.SECONDS));
+
+	        SwingUtilities.invokeAndWait(() -> {
+	            assertTrue(find(views[0], JLabel.class, "surprise-info")
+	                    .getToolTipText().contains("הפסד התור הבא"));
+	        });
+
+	    } finally {
+	        SwingUtilities.invokeAndWait(() -> {
+	            if (views[0] != null) views[0].stopClock();
+	        });
+	    }
+	}
+
+	private static void checkOwnPenalty(
+	        int roll, boolean owed, boolean bonusCancelled) throws Exception {
+
+	    GameEngine engine = create(false, roll);
+	    CountDownLatch finished = new CountDownLatch(1);
+	    GameBoardView[] views = new GameBoardView[1];
+
+	    try {
+	        SwingUtilities.invokeAndWait(() -> {
+	            if (owed) engine.state().turnState().oweExtraRoll();
+
+	            List<SurpriseEvent> events = observe(engine);
+	            GameBoardView view = attachView(engine);
+	            views[0] = view;
+
+	            assertTrue(engine.movePiece(0));
+	            assertEquals(1, events.size());
+
+	            SurpriseEvent event = events.get(0);
+
+	            assertEquals(bonusCancelled, event.extraRollCancelled());
+	            assertEquals(
+	                    bonusCancelled
+	                            ? "ביטול ההטלה הנוספת (התור הבא כרגיל)"
+	                            : "הפסד התור הבא",
+	                    event.displayName());
+
+	            assertEquals(!bonusCancelled,
+	                    engine.state().losesNextTurn(
+	                            engine.state().players().get(0)));
+
+	            assertEquals(1, engine.state().currentPlayerIndex());
+
+	            view.whenVisualEffectsFinish(finished::countDown);
+	        });
+
+	        assertTrue(finished.await(10, TimeUnit.SECONDS));
+
+	        SwingUtilities.invokeAndWait(() -> {
+	            String expected = bonusCancelled
+	                    ? "ביטול ההטלה הנוספת (התור הבא כרגיל)"
+	                    : "הפסד התור הבא";
+
+	            String message = find(views[0], JLabel.class,
+	                    "surprise-info").getToolTipText();
+
+	            assertTrue(message.contains(expected));
+
+	            TurnManager.passTurn(engine.state());
+	            assertEquals(2, engine.state().currentPlayerIndex());
+
+	            TurnManager.passTurn(engine.state());
+	            assertEquals(bonusCancelled ? 0 : 1,
+	                    engine.state().currentPlayerIndex());
+	        });
+
+	    } finally {
+	        SwingUtilities.invokeAndWait(() -> {
+	            if (views[0] != null) views[0].stopClock();
+	        });
+	    }
+	}
 
     private static List<SurpriseEvent> observe(GameEngine engine) {
         List<SurpriseEvent> events = new ArrayList<>();
@@ -97,7 +162,6 @@ class LostTurnFeedbackTest {
                 engine::movePiece, () -> {});
         view.onStateChanged(engine.state());
         engine.addListener(view);
-        find(view, JCheckBox.class, "animations-toggle").doClick(0);
         return view;
     }
 

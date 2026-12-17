@@ -71,7 +71,7 @@ public final class PieceInteractionVisualTest {
         piece.moveTo(step);
     }
 
-    /** Validate capture, shield, block and reduced-motion effects on Swing. */
+    /** Validate capture, shield and block effects on Swing. */
     public static void main(String[] args) throws Exception {
         System.setProperty("java.awt.headless", "true");
         CountDownLatch captureDone = new CountDownLatch(1);
@@ -197,22 +197,6 @@ public final class PieceInteractionVisualTest {
         check(blockedDone.await(4, TimeUnit.SECONDS), "blocked effect completes");
         onEdt(() -> blockedBoard.get().stopClock());
 
-        onEdt(() -> {
-            GameEngine e = engine(6);
-            BoardCanvas canvas = new BoardCanvas(id -> {});
-            canvas.setSize(640, 640);
-            e.rollDice();
-            canvas.setState(e.state(), new Move(0, -1, 0, true, false),
-                    new PieceInteractionEvent(null, e.state().board().positionOf(PlayerColor.RED, 0),
-                            null, List.of()));
-            check(canvas.isBusy(), "animation began");
-            canvas.setAnimationsEnabled(false);
-            check(!canvas.isBusy(), "reduced-motion toggle finishes immediately");
-            render(canvas);
-            canvas.stopEffects();
-            System.out.println("PASS reduced-motion option disables interaction animations");
-            passed++;
-        });
-        System.out.printf("RESULT PieceInteractionVisualTest: %d/%d passed%n", passed, 7);
+        System.out.printf("RESULT PieceInteractionVisualTest: %d/%d passed%n", passed, 6);
     }
 }

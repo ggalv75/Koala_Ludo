@@ -50,7 +50,6 @@ class FinishTrianglePlacementTest {
 
                 Board board = engine.state().board();
 
-                canvas.setAnimationsEnabled(false);
                 canvas.setState(engine.state());
                 canvas.setSize(640, 640);
 

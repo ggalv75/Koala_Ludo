@@ -81,7 +81,7 @@ public final class PlayerFinishCelebrationTest {
         return different;
     }
 
-    /** Run the model event, Swing effect, reduced-motion and completion-order tests. */
+    /** Run the model event, Swing effect and completion-order tests. */
     public static void main(String[] args) throws Exception {
         test("no player celebration after only the third pawn", () -> {
             GameEngine e = engine(2);
@@ -221,25 +221,6 @@ public final class PlayerFinishCelebrationTest {
         });
         passed++;
         System.out.println("PASS visual celebration draws, finishes and releases input");
-        SwingUtilities.invokeAndWait(() -> {
-            GameEngine e = engine(2);
-            GameState s = e.state();
-            arrangeLastPiece(s, 0);
-            GameBoardView view = new GameBoardView(e::elapsedSeconds, e::rollDice, e::movePiece, () -> {});
-            BoardCanvas canvas = findCanvas(view);
-            check(canvas != null, "canvas exists with animations off");
-            canvas.setSize(640, 640);
-            canvas.setAnimationsEnabled(false);
-            view.onStateChanged(s);
-            e.addListener(view);
-            e.rollDice();
-            check(e.movePiece(3), "winning move still succeeds without effects");
-            check(!canvas.isBusy(), "reduced-motion mode bypasses celebration");
-            check(s.phase() == GameState.Phase.GAME_OVER, "game over unaffected");
-            view.stopClock();
-        });
-        passed++;
-        System.out.println("PASS reduced-motion mode bypasses celebration without changing the result");
-        System.out.printf("RESULT PlayerFinishCelebrationTest: %d/%d passed%n", passed, passed);
+        System.out.printf("RESULT PlayerFinishCelebrationTest: %d/%d passed%n", passed, 6);
     }
 }

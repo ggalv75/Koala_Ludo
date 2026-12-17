@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.lang.reflect.Method;
 
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import Model.Difficulty;
 import Model.ControllerTestFixtures;
 import Model.GameEngine;
 import Model.GameListener;
@@ -111,6 +113,43 @@ class GameControllerCompletionTest {
                 }
 
                 frame.dispose();
+            }
+        });
+    }
+    
+    @Test
+    void repeatedStartRequestsDoNotReplaceActiveGame() throws Exception {
+        Method startGame = GameController.class.getDeclaredMethod(
+                "startGame",
+                Difficulty.class,
+                List.class,
+                List.class
+        );
+
+        startGame.setAccessible(true);
+
+        SwingUtilities.invokeAndWait(() -> {
+            GameEngine originalEngine = readControllerEngine();
+            Container originalView = frame.getContentPane();
+
+            for (int i = 0; i < 100; i++) {
+                try {
+                    startGame.invoke(
+                            controller,
+                            Difficulty.EASY,
+                            List.of("Omer", "Gal"),
+                            List.of(PlayerColor.values()[0],
+                                    PlayerColor.values()[1])
+                    );
+                } catch (ReflectiveOperationException exception) {
+                    throw new AssertionError(exception);
+                }
+
+                assertSame(originalEngine, readControllerEngine(),
+                        "The active game engine must not be replaced");
+
+                assertSame(originalView, frame.getContentPane(),
+                        "The active game view must not be replaced");
             }
         });
     }
@@ -241,16 +280,8 @@ class GameControllerCompletionTest {
 
                     engine.addListener(failingListener);
 
-                    // Roll immediately: with animations on, the roll would
-                    // fire after this listener has already been removed.
-                    clickButton("animations-toggle");
-
-                    try {
-                        startDialogResponder();
-                        clickButton("roll-button");
-                    } finally {
-                        engine.removeListener(failingListener);
-                    }
+                    startDialogResponder();
+                    clickButton("roll-button");
 
                     assertSame(boardView, frame.getContentPane());
                     assertTrue(frame.isShowing());
