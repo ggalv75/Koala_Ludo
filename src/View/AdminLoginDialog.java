@@ -91,7 +91,16 @@ public final class AdminLoginDialog extends JDialog {
                 showError("יש להזין שם משתמש וסיסמה.");
                 return;
             }
-            if (authenticator.authenticate(user, secret)) {
+            final boolean accepted;
+            try {
+                accepted = authenticator.authenticate(user, secret);
+            } catch (IllegalStateException unavailable) {
+                // A credential store failure is not a wrong password.
+                password.setText("");
+                showError("לא ניתן לאמת את פרטי הכניסה כרגע. נסו שוב.");
+                return;
+            }
+            if (accepted) {
                 authenticated = true;
                 dispose();
                 return;
