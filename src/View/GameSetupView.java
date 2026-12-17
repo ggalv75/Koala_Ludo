@@ -84,7 +84,7 @@ public final class GameSetupView extends JPanel {
 	    gbc.weightx = 1.0;
 	    gbc.weighty = 1.0;
 	    gbc.anchor = GridBagConstraints.NORTH;
-	    gbc.fill = GridBagConstraints.NONE;
+	    gbc.fill = GridBagConstraints.HORIZONTAL;
 	    centered.add(content, gbc);
 	
 	    JScrollPane scrollPane = new JScrollPane(centered, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -108,6 +108,8 @@ public final class GameSetupView extends JPanel {
 	    footerConstraints.gridx = 0;
 	    footerConstraints.gridy = 0;
 	    footerConstraints.anchor = GridBagConstraints.CENTER;
+	    footerConstraints.weightx = 1.0;
+	    footerConstraints.fill = GridBagConstraints.HORIZONTAL;
 	
 	    footerContainer.add(footer, footerConstraints);
 	    add(footerContainer, BorderLayout.SOUTH);

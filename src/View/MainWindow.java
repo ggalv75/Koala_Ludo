@@ -10,8 +10,9 @@ public final class MainWindow {
     /** Configure the desktop window and its initial dimensions. */
     public MainWindow() {
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        frame.setSize(1220, 840);
-        frame.setMinimumSize(new Dimension(1000, 720));
+        Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        frame.setSize(Math.min(1220, screen.width),Math.min(840, screen.height));
+        frame.setMinimumSize(new Dimension(Math.min(1000, screen.width),Math.min(720, screen.height)));
         frame.setLocationRelativeTo(null);
     }
 
