@@ -175,6 +175,10 @@ public final class GameController {
 	 * events.
 	 */
 	private void startGame(Difficulty difficulty, List<String> names, List<PlayerColor> colors) {
+		if (engine != null) {
+		    return;
+		}
+		
 		Optional<String> problem = SetupValidator.validate(difficulty, names, colors);
 		if (problem.isPresent()) {
 			setupView.showError(problem.get());
