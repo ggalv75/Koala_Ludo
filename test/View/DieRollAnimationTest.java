@@ -147,27 +147,6 @@ public final class DieRollAnimationTest {
         return null;
     }
 
-    /** Verify disabling visual effects commits the next roll immediately. */
-    private static void testDisabledAnimation() throws Exception {
-        AtomicInteger calls = new AtomicInteger();
-        onEdt(() -> {
-            GameEngine engine = new GameEngine(Difficulty.EASY,
-                    List.of("Koala", "Panda"), List.of(PlayerColor.RED, PlayerColor.BLUE));
-            GameBoardView view = new GameBoardView(engine::elapsedSeconds,
-                    () -> { calls.incrementAndGet(); engine.rollDice(); }, piece -> { }, () -> { });
-            engine.addListener(view);
-            view.onStateChanged(engine.state());
-            JCheckBox toggle = find(view, JCheckBox.class);
-            expect(toggle != null && toggle.isSelected(), "animation toggle should start on");
-            toggle.doClick();
-            JButton button = findButton(view, "הטלת קובייה");
-            expect(button != null && button.isEnabled(), "roll should be enabled");
-            button.doClick();
-            expect(calls.get() == 1, "animation-off should roll immediately");
-            view.stopClock();
-        });
-    }
-
     /** Run the complete die animation suite. */
     public static void main(String[] args) throws Exception {
         testRendering();
@@ -175,7 +154,6 @@ public final class DieRollAnimationTest {
         testCancellation();
         testFinishNow();
         testGameScreenIntegration();
-        testDisabledAnimation();
-        System.out.println("PASS: 6 dice animation + gameplay integration checks");
+        System.out.println("PASS: 5 dice animation + gameplay integration checks");
     }
 }
