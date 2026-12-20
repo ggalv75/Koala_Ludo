@@ -57,6 +57,27 @@ class SurpriseMovementTest {
         assertTrue(SurpriseMovement.backward(
                 state, piece.id(), 3).isEmpty());
     }
+    @Test
+    void backwardMovementStopsAtHomePathStart() {
+        int homePathStart = state.board().homePathStart();
+        piece.moveTo(homePathStart + 1);
+
+        Move move = SurpriseMovement.backward(
+                state, piece.id(), 3).orElseThrow();
+
+        assertAll(
+                () -> assertEquals(homePathStart, move.toStep()),
+                () -> assertFalse(move.partial()),
+                () -> assertEquals(homePathStart + 1, piece.step()));
+    }
+
+    @Test
+    void cannotMoveBackwardFromHomePathStart() {
+        piece.moveTo(state.board().homePathStart());
+
+        assertTrue(SurpriseMovement.backward(
+                state, piece.id(), 1).isEmpty());
+    }
 
     @Test
     void cannotMoveBackwardFromCastle() {
