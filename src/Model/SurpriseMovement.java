@@ -28,7 +28,11 @@ public final class SurpriseMovement {
             return Optional.empty();
         }
 
-        int target = Math.max(0, piece.step() - steps);
+        int minimumStep = piece.step() >= state.board().homePathStart()
+                ? state.board().homePathStart()
+                : 0;
+
+        int target = Math.max(minimumStep, piece.step() - steps);
         int reachable = MoveValidator.furthestReachable(
                 state, piece, target);
 
