@@ -18,6 +18,12 @@ public abstract class BoardFactory {
      * Factory Method implemented by concrete creators to provide the appropriate board layout.
      */
     protected abstract BoardLayout createLayout();
+
+    /** Default boards have no jumps and consume no additional random values. */
+    protected List<Jump> createJumps(BoardLayout layout, Random random) {
+        return List.of();
+    }
+
     /**
      * Selects the concrete board factory according to the chosen difficulty
      * and returns a fully initialized board.
@@ -51,11 +57,21 @@ public abstract class BoardFactory {
             throw new IllegalStateException("Invalid track size: " + trackCount);
         }
 
-        placeRandomSquares(cells, CellType.SAFE,difficulty.safeSquares(), random);
-        placeRandomSquares(cells, CellType.SURPRISE,difficulty.surpriseSquares(), random);
-        QuestionSquarePlacer.place(cells, difficulty.questionSquaresPerLevel(), random);
+        List<Jump> jumps = createJumps(layout, random);
 
-        return new Board(difficulty, cells, layout.routes(), layout.castleCorners(), layout.centerCorner());
+        // Only expose unreserved cells to the existing special-square placers.
+        Map<Position, Cell> available = jumps.isEmpty() ? cells : new LinkedHashMap<>(cells);
+        for (Jump jump : jumps) {
+            available.remove(jump.entry());
+            available.remove(jump.target());
+        }
+        placeRandomSquares(available, CellType.SAFE, difficulty.safeSquares(), random);
+        placeRandomSquares(available, CellType.SURPRISE, difficulty.surpriseSquares(), random);
+        QuestionSquarePlacer.place(available, difficulty.questionSquaresPerLevel(), random);
+        if (available != cells) cells.putAll(available);
+
+        return new Board(difficulty, cells, layout.routes(), layout.castleCorners(),
+                layout.centerCorner(), jumps);
     }
 
     /**
