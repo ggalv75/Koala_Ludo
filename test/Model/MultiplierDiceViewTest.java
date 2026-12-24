@@ -163,6 +163,24 @@ class MultiplierDiceViewTest {
         });
     }
 
+    @Test
+    @DisplayName("Extreme: a turn with locked dice hides the UltraBoost die and says so on the button")
+    void lockedDiceAreShown() throws Exception {
+        onEdt(() -> {
+            open(ExtremeTestSupport.engine(Difficulty.EXTREME, 2, 3, 4, 5, 3, 2));
+            CardTurnRules.lockDice(engine.state(), engine.state().players().get(1));
+            assertTrue(multiplierDie().isVisible(), "The buyer rolls both dice");
+            engine.rollDice();                      // step die 3, UltraBoost 4, no move: the locked turn starts
+
+            assertFalse(multiplierDie().isVisible());
+            assertEquals("קוביות נעולות - צעדים בלבד", rollButton().getText());
+
+            engine.rollDice();                      // step die 5 only, no move: the lock ends
+            assertTrue(multiplierDie().isVisible());
+            assertEquals("הטלת קובייה", rollButton().getText());
+        });
+    }
+
     // ---------- helpers ----------
 
     private interface EdtAction { void run() throws Exception; }

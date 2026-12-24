@@ -43,6 +43,9 @@ public enum Difficulty {
     public int questionSquaresPerLevel() { return questionSquaresPerLevel; }
     public MultiplierDie multiplierDie() { return multiplierDie; }
 
+    /** The card shop exists only at the Extreme level. */
+    public boolean hasCards() { return this == EXTREME; }
+
     @Override
     public String toString() { return displayName; }
 }

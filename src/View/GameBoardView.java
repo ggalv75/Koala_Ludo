@@ -582,13 +582,14 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     /**
      * Shows the multiplier die when the next throw has one, or keeps showing the last
-     * multiplier result until the next roll. Hidden at Easy outside the UltraBoost surprise.
+     * multiplier result until the next roll. Hidden at Easy outside the UltraBoost surprise, and
+     * during a whole turn with locked dice (Extreme).
      */
     private void updateMultiplierDie(GameState state,DiceRoll latest) {
         MultiplierDie upcoming = state.phase() == GameState.Phase.WAITING_FOR_ROLL
                 ? state.nextThrowMultiplier() : MultiplierDie.NONE;
         MultiplierDie shown = upcoming != MultiplierDie.NONE ? upcoming
-                : latest != null ? latest.multiplierDie() : MultiplierDie.NONE;
+                : latest != null && !state.diceLocked() ? latest.multiplierDie() : MultiplierDie.NONE;
         multiplierDie.setVisible(shown != MultiplierDie.NONE);
         multiplierColumn.setVisible(shown != MultiplierDie.NONE);
         if (shown == MultiplierDie.NONE) return;
@@ -690,7 +691,9 @@ public final class GameBoardView extends JPanel implements GameListener {
     private void updateRollButton() {
         rollButton.setEnabled(displayedState != null && displayedState.phase() == GameState.Phase.WAITING_FOR_ROLL && !visualSequenceRunning && !canvas.isBusy() && !die.isRolling());
         boolean special = displayedState != null && displayedState.specialRollPending();
-        rollButton.setText(die.isRolling() ? "הקובייה מתגלגלת..." : special ? "הטלה מיוחדת - UltraBoost" : "הטלת קובייה");
+        boolean locked = displayedState != null && displayedState.diceLocked();
+        rollButton.setText(die.isRolling() ? "הקובייה מתגלגלת..." : locked ? "קוביות נעולות - צעדים בלבד"
+                : special ? "הטלה מיוחדת - UltraBoost" : "הטלת קובייה");
     }
 
     /** Runs the continuation after all board visual effects finish. */

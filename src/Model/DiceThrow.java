@@ -11,7 +11,9 @@ import java.util.Objects;
  * <ol>
  *   <li>roll the regular step die (FR-15) - the same in every throw;</li>
  *   <li>add the multiplier die - <i>primitive operation</i>, each subclass decides:
- *       none at Easy, Boost at Medium, UltraBoost at Hard and in the surprise;</li>
+ *       none at Easy, Boost at Medium, UltraBoost at Hard and in the surprise.
+ *       Skipped while the player's dice are locked (Extreme);</li>
+ *   <li>roll a low step die once more if the player bought the conditional reroll (Extreme);</li>
  *   <li>find the legal moves, with steps = die x (N - 1) on the track and the die only on the
  *       home path (FR-16, FR-17) - the same in every throw;</li>
  *   <li>apply the rule of six (FR-19, FR-20) - the same rule, but the <i>hook</i>
@@ -38,7 +40,8 @@ abstract class DiceThrow {
     /** The template method: the fixed order of a throw. Final, so no subclass can change it. */
     final ThrowResult perform(GameState state) {
         DiceRoll stepRoll = rollStepDie();
-        DiceRoll roll = addMultiplier(stepRoll);
+        DiceRoll firstRoll = state.diceLocked() ? stepRoll : addMultiplier(stepRoll);
+        DiceRoll roll = rerollLowStep(state, firstRoll);
         List<Move> moves = findLegalMoves(state, roll);
         TurnManager.RollOutcome outcome = applySixRule(state, roll, !moves.isEmpty());
         return new ThrowResult(roll, moves, outcome);
@@ -50,12 +53,29 @@ abstract class DiceThrow {
     /** Step 2 (primitive operation): return the throw with this throw's multiplier die, if any. */
     protected abstract DiceRoll addMultiplier(DiceRoll stepRoll);
 
-    /** Step 3 (common): legal moves; MoveValidator applies FR-16 / FR-17 to every piece. */
+    /**
+     * Step 3 (common, Extreme card): the first throw of the turn uses the conditional reroll up. The
+     * second step result is final even if it is lower, and the multiplier die is kept. It comes before
+     * the rule of six, so only the final step result counts as a six.
+     */
+    private DiceRoll rerollLowStep(GameState state, DiceRoll roll) {
+        boolean cardWaiting = state.cardTurn().takeRerollForThrow();
+        if (!cardWaiting) return roll;
+        String player = state.currentPlayer().name();
+        if (roll.value() > GameRules.MAX_VALUE_TO_REROLL) {
+            state.log(player + ": יצא " + roll.value() + ", הגלגול החוזר פקע");
+            return roll;
+        }
+        state.log(player + ": יצא " + roll.value() + ", קוביית הצעדים מוטלת שוב");
+        return dice.roll().withMultiplier(roll.multiplierDie(), roll.multiplierValue());
+    }
+
+    /** Step 4 (common): legal moves; MoveValidator applies FR-16 / FR-17 to every piece. */
     private List<Move> findLegalMoves(GameState state, DiceRoll roll) {
         return MoveValidator.legalMoves(state, roll);
     }
 
-    /** Step 4 (common rule, controlled by the hook): what the player may do with this throw. */
+    /** Step 5 (common rule, controlled by the hook): what the player may do with this throw. */
     private TurnManager.RollOutcome applySixRule(GameState state, DiceRoll roll, boolean hasLegalMove) {
         return TurnManager.afterRoll(state, roll, hasLegalMove, countsTowardSixStreak());
     }

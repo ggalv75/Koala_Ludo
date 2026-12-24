@@ -770,7 +770,8 @@ public final class GameEngine {
 
                 state.log(
                         "הטלה מיוחדת ל" + player.name()
-                                + ": קובייה רגילה + UltraBoost!");
+                                + (state.diceLocked() ? ": קוביית צעדים בלבד, הקוביות נעולות"
+                                        : ": קובייה רגילה + UltraBoost!"));
             }
 
             case ROLL_AGAIN -> {

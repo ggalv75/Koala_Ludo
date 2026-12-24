@@ -19,6 +19,7 @@ public final class GameState {
     private final List<Piece> pieces;
     private int currentPlayerIndex;
     private final TurnState turnState = new TurnState();
+    private final CardTurnState cardTurn = new CardTurnState();
     private DiceRoll lastRoll;
     private DiceRoll latestRoll;
     private Phase phase = Phase.WAITING_FOR_ROLL;
@@ -62,10 +63,15 @@ public final class GameState {
     public boolean specialRollPending() { return turnState.specialRollPending(); }
     /** Boost/UltraBoost multiplier to be used by the next roll. */
     public MultiplierDie nextThrowMultiplier() {
+        if (diceLocked()) return MultiplierDie.NONE;
         return specialRollPending() ? MultiplierDie.ULTRA_BOOST : difficulty().multiplierDie();
     }
     /** Gal's skip-turn state. */
     public boolean losesNextTurn(Player player) { return turnState.losesNextTurn(player.index()); }
+    /** Extreme: whether the current player rolls the step die only in this turn. */
+    public boolean diceLocked() { return cardTurn.diceLocked(); }
+    /** Extreme: whether a shop card can be bought now, and which kind. */
+    public CardWindow cardWindow() { return CardTurnRules.windowOf(this); }
     /** Return the roll awaiting a piece move, or null when no roll is active. */
     public DiceRoll lastRoll() { return lastRoll; }
     /** Return the last actual die result, including between turns. */
@@ -169,6 +175,8 @@ public final class GameState {
     void setConsecutiveSixes(int count) { turnState.setConsecutiveSixes(count); }
     /** Preserve the turn bookkeeping from the main branch. */
     TurnState turnState() { return turnState; }
+    /** Extreme: turn bookkeeping of the shop cards. */
+    CardTurnState cardTurn() { return cardTurn; }
     /** Update the active roll and retain non-null results for the persistent die display. */
     void setLastRoll(DiceRoll roll) {
         this.lastRoll = roll;

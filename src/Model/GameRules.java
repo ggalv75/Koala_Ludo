@@ -15,6 +15,8 @@ public final class GameRules {
     public static final int SIX = 6;
     /** FR-20: the third six in a row is cancelled and the turn passes. */
     public static final int MAX_CONSECUTIVE_SIXES = 3;
+    /** Extreme: the conditional reroll card rolls the step die again when it shows this value or less. */
+    public static final int MAX_VALUE_TO_REROLL = 2;
     /** Keeps names readable on the board and results screens. */
     public static final int MAX_NAME_LENGTH = 15;
 
