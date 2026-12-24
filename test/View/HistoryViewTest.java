@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.JLabel;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -95,6 +96,33 @@ class HistoryViewTest {
             assertEquals(1, view.rowCount());
             assertEquals("שורה פגומה אחת בקובץ ההיסטוריה לא הוצגה.", view.messageText());
         });
+    }
+
+    @Test
+    void everyLevelHasItsOwnColor() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            List<GameHistoryEntry> entries = java.util.Arrays.stream(Difficulty.values())
+                    .map(level -> new GameHistoryEntry(level.ordinal() + 1, level,
+                            LocalDateTime.of(2026, 12, 24, 20, 0, 0), List.of("Gal", "Dor"), 60)).toList();
+            JTable table = table(new HistoryView(entries, null, () -> { }));
+            java.util.Set<java.awt.Color> colors = new java.util.HashSet<>();
+            for (int row = 0; row < entries.size(); row++) {
+                colors.add(table.prepareRenderer(table.getCellRenderer(row, 1), row, 1).getForeground());
+            }
+            colors.add(table.prepareRenderer(table.getCellRenderer(0, 4), 0, 4).getForeground());
+            assertEquals(Difficulty.values().length + 1, colors.size(), "four levels and the regular text color");
+        });
+    }
+
+    private static JTable table(java.awt.Container root) {
+        for (java.awt.Component child : root.getComponents()) {
+            if (child instanceof JTable found) return found;
+            if (child instanceof java.awt.Container container) {
+                JTable found = table(container);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static JLabel label(java.awt.Container root, String name) {

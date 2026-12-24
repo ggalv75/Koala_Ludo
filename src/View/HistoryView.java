@@ -231,11 +231,12 @@ public final class HistoryView extends JPanel {
             return this;
         }
 
-        /** Darker shades of the easy, medium and hard board colors. */
+        /** Darker shades of the board colors of the levels, and purple for Extreme. */
         private static Color difficultyColor(String displayName) {
             if (displayName.equals(Difficulty.EASY.displayName())) return new Color(36, 128, 72);
             if (displayName.equals(Difficulty.MEDIUM.displayName())) return new Color(176, 120, 0);
             if (displayName.equals(Difficulty.HARD.displayName())) return new Color(190, 48, 48);
+            if (displayName.equals(Difficulty.EXTREME.displayName())) return new Color(112, 52, 168);
             return Theme.KOALA_TEXT;
         }
     }

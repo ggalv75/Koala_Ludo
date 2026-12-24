@@ -13,10 +13,17 @@ public final class Board {
     private final Map<PlayerColor, List<Position>> routes;
     private final Map<PlayerColor, Position> castleCorners;
     private final Position centerCorner;
+    private final Map<Position, Jump> jumpsByEntry;
 
-    /** Build an immutable board, routes, castles and center from its configuration. */
+    /** Build an immutable board without snakes and ladders. */
     Board(Difficulty difficulty, Map<Position, Cell> cells, Map<PlayerColor, List<Position>> routes,
           Map<PlayerColor, Position> castleCorners, Position centerCorner) {
+        this(difficulty, cells, routes, castleCorners, centerCorner, List.of());
+    }
+
+    /** Build an immutable board, routes, castles, center and jumps from its configuration. */
+    Board(Difficulty difficulty, Map<Position, Cell> cells, Map<PlayerColor, List<Position>> routes,
+          Map<PlayerColor, Position> castleCorners, Position centerCorner, List<Jump> jumps) {
         this.difficulty = difficulty;
         this.cells = Collections.unmodifiableMap(new LinkedHashMap<>(cells));
         EnumMap<PlayerColor, List<Position>> copy = new EnumMap<>(PlayerColor.class);
@@ -24,6 +31,23 @@ public final class Board {
         this.routes = Collections.unmodifiableMap(copy);
         this.castleCorners = Collections.unmodifiableMap(new EnumMap<>(castleCorners));
         this.centerCorner = centerCorner;
+        this.jumpsByEntry = indexByEntry(jumps);
+    }
+
+    /** Every jump needs its own two regular squares; a shared one could move a piece back and forth forever. */
+    private Map<Position, Jump> indexByEntry(List<Jump> jumps) {
+        Map<Position, Jump> byEntry = new LinkedHashMap<>();
+        Set<Position> ends = new HashSet<>();
+        for (Jump jump : jumps) {
+            for (Position end : List.of(jump.entry(), jump.target())) {
+                Cell cell = cells.get(end);
+                if (cell == null || cell.type() != CellType.REGULAR || !ends.add(end)) {
+                    throw new IllegalArgumentException("Jump ends must be different regular squares: " + end);
+                }
+            }
+            byEntry.put(jump.entry(), jump);
+        }
+        return Collections.unmodifiableMap(byEntry);
     }
 
     /** Return the difficulty configuration used to build the board. */
@@ -34,6 +58,10 @@ public final class Board {
     public Map<Position, Cell> cells() { return cells; }
     /** Look up a square by its position or route step. */
     public Cell cellAt(Position position) { return cells.get(position); }
+    /** Snakes and ladders of this board; empty below the Extreme level. */
+    public Collection<Jump> jumps() { return jumpsByEntry.values(); }
+    /** The jump that starts on this square, or null when there is none. */
+    public Jump jumpFrom(Position position) { return jumpsByEntry.get(position); }
     /** Return the immutable movement route for one player color. */
     public List<Position> route(PlayerColor color) { return routes.get(color); }
 

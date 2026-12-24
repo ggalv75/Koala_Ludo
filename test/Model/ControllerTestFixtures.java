@@ -7,6 +7,15 @@ public final class ControllerTestFixtures {
 
     private ControllerTestFixtures() { }
 
+    /** Extreme: the first player buys a dice lock against the second one. */
+    public static void buyDiceLock(GameEngine engine) {
+        GameState state = engine.state();
+        if (!CardTurnRules.lockDice(state, state.players().get(1))) {
+            throw new IllegalStateException("This fixture requires a new Extreme game");
+        }
+        CardTurnRules.recordCardBought(state);
+    }
+
     public static int prepareWinningMove(GameEngine engine) {
         GameState state = engine.state();
 

@@ -407,6 +407,13 @@ public final class GameEngine {
                 return;
             }
 
+            // Extreme: the usual capture on the entry is done, then the snake or ladder moves the piece.
+            Jump jump = state.board().jumpFrom(state.positionOf(piece));
+            if (jump != null) {
+                nextMove = JumpRules.follow(state, piece, jump).orElse(null);
+                continue;
+            }
+
             if (landing == null
                     || landing.type() != CellType.SURPRISE) {
 
@@ -763,7 +770,8 @@ public final class GameEngine {
 
                 state.log(
                         "הטלה מיוחדת ל" + player.name()
-                                + ": קובייה רגילה + UltraBoost!");
+                                + (state.diceLocked() ? ": קוביית צעדים בלבד, הקוביות נעולות"
+                                        : ": קובייה רגילה + UltraBoost!"));
             }
 
             case ROLL_AGAIN -> {

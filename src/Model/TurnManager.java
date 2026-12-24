@@ -152,6 +152,7 @@ public final class TurnManager {
 
         state.setCurrentPlayerIndex(next);
         turn.startNewTurn();
+        CardTurnRules.startNewTurn(state);
         if (turn.takeDeferredSpecialRoll(next)) {
             turn.setSpecialRollPending(true);
             turn.oweExtraRoll(); // the regular throw of this turn, after the special one

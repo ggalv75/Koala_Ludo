@@ -340,7 +340,7 @@ public final class GameHistoryRepository {
      * <ul>
      *   <li>not exactly the 8 schema fields, or quotes that break the CSV rules (RFC 4180);</li>
      *   <li>a gameID that is not a positive whole number written with digits only;</li>
-     *   <li>a difficulty other than easy, medium or hard;</li>
+     *   <li>a difficulty other than easy, medium, hard or extreme;</li>
      *   <li>a timestamp that is not DD/MM/YYYY;HH:MM:SS, or a date that does not exist;</li>
      *   <li>a game_duration that is not HH:MM:SS with minutes and seconds 00-59;</li>
      *   <li>fewer than 2 players, a name after an empty place, or the same name in two places
