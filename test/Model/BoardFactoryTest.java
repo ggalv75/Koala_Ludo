@@ -314,4 +314,80 @@ class BoardFactoryTest {
 	
 	    assertTrue(layouts.size() > 1, "All seeds generated the same board layout");
 	}
+	
+	/** Extreme: verify board dimensions, dice configuration and required cell counts. */
+	@Test
+	void extremeBoardIsCreatedCorrectly() {
+	    for (int seed = 0; seed < 100; seed++) {
+	        Board board = BoardFactory.create(Difficulty.EXTREME, new Random(seed));
+
+	        assertEquals(Difficulty.EXTREME, board.difficulty());
+	        assertEquals(MultiplierDie.ULTRA_BOOST, board.difficulty().multiplierDie());
+
+	        assertEquals(19, board.size());
+	        assertEquals(208, board.cells().size());
+
+	        assertEquals(4, board.count(CellType.START));
+	        assertEquals(12, board.count(CellType.ARROW));
+	        assertEquals(12, board.count(CellType.SAFE));
+	        assertEquals(3, board.count(CellType.SURPRISE));
+
+	        assertEquals(3, board.count(CellType.QUESTION_EASY));
+	        assertEquals(3, board.count(CellType.QUESTION_MEDIUM));
+	        assertEquals(3, board.count(CellType.QUESTION_HARD));
+
+	        assertEquals(20, board.count(CellType.HOME));
+	        assertEquals(148, board.count(CellType.REGULAR));
+
+	        assertEquals(182, board.homePathStart());
+	        assertEquals(187, board.finishStep());
+	    }
+	}
+
+	/** Extreme: verify that all movement routes match the Hard board geometry. */
+	@Test
+	void extremeBoardPreservesHardGeometry() {
+	    Board hard = BoardFactory.create(Difficulty.HARD, new Random(42));
+	    Board extreme = BoardFactory.create(Difficulty.EXTREME, new Random(42));
+
+	    assertNotEquals(hard.difficulty(), extreme.difficulty());
+
+	    assertEquals(hard.size(), extreme.size());
+	    assertEquals(hard.routeLength(), extreme.routeLength());
+	    assertEquals(hard.homePathStart(), extreme.homePathStart());
+	    assertEquals(hard.finishStep(), extreme.finishStep());
+	    assertEquals(hard.centerCorner(), extreme.centerCorner());
+	    assertEquals(hard.cells().keySet(), extreme.cells().keySet());
+
+	    for (PlayerColor color : PlayerColor.values()) {
+	        assertEquals(hard.route(color), extreme.route(color));
+	        assertEquals(hard.castleCorner(color), extreme.castleCorner(color));
+	    }
+	}
+
+	/** Extreme: verify repeatable random generation without a fixed board layout. */
+	@Test
+	void extremeRandomSquaresAreRepeatableButNotFixed() {
+	    Board reference = BoardFactory.create(Difficulty.EXTREME, new Random(42));
+	    Board repeated = BoardFactory.create(Difficulty.EXTREME, new Random(42));
+
+	    assertEquals(reference.cells(), repeated.cells());
+
+	    Set<Map<Position, Cell>> layouts = new HashSet<>();
+
+	    for (int seed = 0; seed < 30; seed++) {
+	        Board current = BoardFactory.create(Difficulty.EXTREME, new Random(seed));
+
+	        layouts.add(current.cells());
+
+	        for (PlayerColor color : PlayerColor.values()) {
+	            assertEquals(reference.route(color), current.route(color));
+	            assertEquals(reference.castleCorner(color), current.castleCorner(color));
+	        }
+
+	        assertEquals(reference.centerCorner(), current.centerCorner());
+	    }
+
+	    assertTrue(layouts.size() > 1, "All seeds generated the same Extreme layout");
+	}
 }
