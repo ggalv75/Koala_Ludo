@@ -31,9 +31,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import Model.AdminAuthenticator;
+import Model.CardWindow;
 import Model.ControllerTestFixtures;
+import Model.Difficulty;
 import Model.GameEngine;
 import Model.GameHistoryRepository;
+import Model.GameState;
 import Model.PlayerColor;
 import View.GameSounds;
 import View.HistoryView;
@@ -101,8 +104,45 @@ class GameControllerHistoryTest {
         });
     }
 
+    /** Extreme acceptance test (Koala-Extreme-Final, p. 6): one Extreme row, and nothing is left for a Hard game. */
+    @Test
+    void extremeGameIsSavedWithItsLevelAndTheNextHardGameStartsClean() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            startTwoPlayerGame(Difficulty.EXTREME);
+            GameEngine engine = readEngine();
+            ControllerTestFixtures.buyDiceLock(engine);
+            int pieceId = ControllerTestFixtures.prepareWinningMove(engine);
+            closeNextDialog();
+            assertTrue(engine.movePiece(pieceId));
+        });
+        assertTrue(dialogClosed.await(10, TimeUnit.SECONDS), "the winner message should appear");
+
+        SwingUtilities.invokeAndWait(() -> {
+            click("results-main-menu");
+            click("menu-history");
+            JTable table = find(frame.getContentPane(), JTable.class).get(0);
+            assertEquals(1, table.getRowCount());
+            assertEquals("אקסטרים", table.getValueAt(0, 1));
+            click("history-back");
+
+            startTwoPlayerGame(Difficulty.HARD);
+            GameState state = readEngine().state();
+            assertEquals(Difficulty.HARD, state.difficulty());
+            assertEquals(CardWindow.CLOSED, state.cardWindow());
+            assertTrue(state.board().jumps().isEmpty());
+            readEngine().rollDice();
+            assertTrue(state.latestRoll().hasMultiplier());
+            assertFalse(state.diceLocked());
+        });
+    }
+
     private void startTwoPlayerGame() {
+        startTwoPlayerGame(Difficulty.EASY);
+    }
+
+    private void startTwoPlayerGame(Difficulty difficulty) {
         click("menu-new-game");
+        click("difficulty-" + difficulty.name());
         click("player-count-2");
         String[] names = {"Gal", "Dor"};
         for (int i = 0; i < 2; i++) {

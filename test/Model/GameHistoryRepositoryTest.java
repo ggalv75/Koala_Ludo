@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
  * Every test works on its own temporary file, so no test depends on another or on the real history.
  * Test IDs UT-G-01 to UT-G-25 match the table in iteration3_tests_Koala; UT-G-26 to UT-G-35 are
  * the QA fixes of 17.12 (broken encoding, damaged rows, saves at the same time, old backups).
+ * UT-G-36 is the Extreme level.
  */
 class GameHistoryRepositoryTest {
 
@@ -592,5 +593,22 @@ class GameHistoryRepositoryTest {
 
         assertTrue(Files.isRegularFile(folder.resolve("history.csv.lock")));
         assertEquals(1, loadedIds().size());
+    }
+
+    @Test
+    void ut36_extremeGameIsAddedWithoutChangingOlderRows() throws IOException {
+        repository.save(twoPlayers());
+        repository.save(result(Difficulty.HARD, 3600, LocalDateTime.of(2026, 12, 20, 18, 0, 0), "Omer", "Diana"));
+        List<String> before = dataLines();
+
+        repository.save(result(Difficulty.EXTREME, 5025, LocalDateTime.of(2026, 12, 24, 19, 30, 0),
+                "Gal", "Omer", "Diana", "Dor"));
+
+        assertEquals(before, dataLines().subList(0, 2));
+        assertEquals("3,extreme,24/12/2026;19:30:00,Gal,Omer,Diana,Dor,01:23:45", dataLines().get(2));
+        GameHistoryRepository.LoadResult loaded = repository.loadAll();
+        assertEquals(0, loaded.skippedRows());
+        assertEquals(List.of(Difficulty.EXTREME, Difficulty.HARD, Difficulty.EASY),
+                loaded.entries().stream().map(GameHistoryEntry::difficulty).toList());
     }
 }

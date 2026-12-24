@@ -46,7 +46,7 @@ public record GameHistoryEntry(int gameId, Difficulty difficulty, LocalDateTime 
         return new GameHistoryEntry(gameId, result.difficulty(), result.endedAt(), names, result.durationSeconds());
     }
 
-    /** The difficulty as written in the file: easy, medium or hard. */
+    /** The difficulty as written in the file: easy, medium, hard or extreme. */
     public String difficultyCode() { return difficulty.name().toLowerCase(Locale.ROOT); }
 
     /** End date and time as written in the file. */
