@@ -27,9 +27,10 @@ public abstract class BoardFactory {
         Objects.requireNonNull(random, "random");
 
         BoardFactory factory = switch (difficulty) {
-            case EASY -> new EasyBoardFactory();
-            case MEDIUM -> new MediumBoardFactory();
-            case HARD -> new HardBoardFactory();
+        case EASY -> new EasyBoardFactory();
+        case MEDIUM -> new MediumBoardFactory();
+        case HARD -> new HardBoardFactory();
+        case EXTREME -> new ExtremeBoardFactory();
         };
 
         return factory.build(difficulty, random);

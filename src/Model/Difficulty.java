@@ -5,7 +5,8 @@ package Model;
 public enum Difficulty {
     EASY("קל", 15, 52, 5, 4, 4, 0, MultiplierDie.NONE, 0),
     MEDIUM("בינוני", 17, 116, 5, 8, 8, 2, MultiplierDie.BOOST, 2),
-    HARD("קשה", 19, 188, 5, 12, 12, 3, MultiplierDie.ULTRA_BOOST, 3);
+    HARD("קשה", 19, 188, 5, 12, 12, 3, MultiplierDie.ULTRA_BOOST, 3),
+    EXTREME("אקסטרים", 19, 188, 5, 12, 12, 3, MultiplierDie.ULTRA_BOOST, 3);
 
     private final String displayName;
     private final int boardSize;
