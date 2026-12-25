@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import javax.swing.SwingUtilities;
+import java.awt.Window;
 
 /**
  * Routes player actions and question Observer events between the Model and
@@ -189,8 +190,8 @@ public final class GameController {
 		if (!configureQuestionBank(newEngine, difficulty))
 			return;
 		engine = newEngine;
-		boardView = new GameBoardView(engine::elapsedSeconds, this::rollDice, this::selectPiece, this::confirmLeaveGame,
-				sounds);
+		boardView = new GameBoardView(newEngine::elapsedSeconds, this::rollDice, this::selectPiece, this::confirmLeaveGame, sounds,
+		        this::openCardShop, newEngine::coinsOf, newEngine::cardsOn);
 		engine.addListener(boardView);
 		engine.addListener(new GameListener() {
 			/** Schedule the question after the movement animation has completed. */
@@ -248,6 +249,48 @@ public final class GameController {
 	/** Pass the chosen pawn to the Model for validation. */
 	private void selectPiece(int pieceId) {
 		runSafely(() -> engine.movePiece(pieceId));
+	}
+	
+	/** Open the Extreme card shop for the current game. */
+	private void openCardShop() {
+	    GameEngine currentEngine = engine;
+	    GameBoardView currentView = boardView;
+
+	    if (currentEngine == null
+	            || currentView == null
+	            || !currentEngine.state().difficulty().hasCards()
+	            || !currentView.canOpenShop()) {
+	        return;
+	    }
+
+	    Window owner = SwingUtilities.getWindowAncestor(currentView);
+
+	    currentView.setShopOpen(true);
+
+	    try {
+	        runSafely(() ->
+	                ExtremeCardShopDialog.showDialog(
+	                        owner,
+	                        currentEngine::cardShop,
+	                        request -> {
+	                            if (engine != currentEngine
+	                                    || boardView != currentView) {
+
+	                                return new ExtremeCardShop.PurchaseResult(
+	                                        false,
+	                                        "המשחק הנוכחי אינו פעיל."
+	                                );
+	                            }
+
+	                            return currentEngine.buyCard(request);
+	                        }
+	                )
+	        );
+	    } finally {
+	        if (engine == currentEngine && boardView == currentView) {
+	            currentView.setShopOpen(false);
+	        }
+	    }
 	}
 
 	/** Ask the player before discarding the current game. */

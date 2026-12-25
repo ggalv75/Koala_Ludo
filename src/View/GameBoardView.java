@@ -13,6 +13,9 @@ import java.util.HashMap;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 import java.util.function.LongSupplier;
+import java.util.Set;
+import java.util.function.ToIntFunction;
+import java.util.function.Function;
 
 public final class GameBoardView extends JPanel implements GameListener {
     private static final long serialVersionUID = 1L;
@@ -48,6 +51,13 @@ public final class GameBoardView extends JPanel implements GameListener {
     private Timer surpriseTimer;
     private final JLabel surpriseInfo = Theme.label("",14,true);
     private JPanel surpriseCard;
+    private final JButton shopButton = createGameButton("חנות הקלפים", false);
+    private final Runnable onOpenShop;
+    private final ToIntFunction<Player> coinsOf;
+    private final Function<Player, Set<ExtremeCard>> cardsOn;
+
+    private boolean shopOpen;
+    private boolean disposed;
 
     private interface VisualEvent { }
 
@@ -64,46 +74,123 @@ public final class GameBoardView extends JPanel implements GameListener {
     private record VisualFrame(GameState state,VisualEvent event, Map<Integer,Integer> steps) { }
     private final GameSounds sounds;
 
-    /** Board without audio (used by tests and anywhere sound is not needed). */
-    public GameBoardView(LongSupplier elapsedSeconds,Runnable onRoll,IntConsumer onPieceClick,Runnable onExit) {
-        this(elapsedSeconds,onRoll,onPieceClick,onExit,GameSounds.silent());
-    }
 
-    /** Initializes the board, sidebar, action handlers and clock timer, with dice and step sounds. */
-    public GameBoardView(LongSupplier elapsedSeconds,Runnable onRoll,IntConsumer onPieceClick,Runnable onExit,
-                         GameSounds sounds) {
-        this.elapsedSeconds = elapsedSeconds;
-        this.sounds = Objects.requireNonNull(sounds);
-        this.canvas = new BoardCanvas(pieceId -> {
-            if (!visualSequenceRunning) onPieceClick.accept(pieceId);
-        });
-        canvas.setOnSquareLanded(() -> sounds.play(SoundEffect.STEP));
-        canvas.setOpaque(false);
-        setLayout(new BorderLayout(0,10));
-        setBackground(Theme.KOALA_BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(10,14,10,14));
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        JLabel gameTitle = Theme.label("לודו קואלה",24,true);
-        gameTitle.setForeground(Theme.KOALA_PRIMARY_DARK);
-        header.add(gameTitle,BorderLayout.LINE_START);
-        exit = createGameButton("יציאה למסך הפתיחה",false);
-        exit.setName("board-exit");
-        exit.addActionListener(e -> onExit.run());
-        JPanel headerActions = new JPanel(new FlowLayout(FlowLayout.LEADING,8,0));
-        headerActions.setOpaque(false);
-        headerActions.add(new SoundToggle(SoundToggle.Kind.MUSIC,sounds));
-        headerActions.add(new SoundToggle(SoundToggle.Kind.EFFECTS,sounds));
-        headerActions.add(exit);
-        header.add(headerActions,BorderLayout.LINE_END);
-        add(header,BorderLayout.NORTH);
-        JPanel boardCard = createBoardCard();
-        boardCard.add(canvas,BorderLayout.CENTER);
-        add(boardCard,BorderLayout.CENTER);
-        add(createSidePanel(onRoll),BorderLayout.LINE_START);
-        clockTimer = new Timer(1000,e -> clock.setText(GameClock.format(elapsedSeconds.getAsLong())));
-        clockTimer.start();
-    }
+	/** Board without audio (used by tests and anywhere sound is not needed). */
+	public GameBoardView(LongSupplier elapsedSeconds,Runnable onRoll,IntConsumer onPieceClick,Runnable onExit) {
+	    this(elapsedSeconds,onRoll,onPieceClick,onExit,GameSounds.silent());
+	}
+	
+	/** Board with audio, preserving compatibility with existing callers. */
+	public GameBoardView(LongSupplier elapsedSeconds,Runnable onRoll,IntConsumer onPieceClick,Runnable onExit,
+	                     GameSounds sounds) {
+	    this(elapsedSeconds,onRoll,onPieceClick,onExit,sounds,
+	            () -> { },
+	            player -> 0,
+	            player -> Set.of());
+	}
+	
+	/** Initializes the board with audio and Extreme shop support. */
+	public GameBoardView(LongSupplier elapsedSeconds,Runnable onRoll,IntConsumer onPieceClick,Runnable onExit,
+	                     GameSounds sounds,Runnable onOpenShop,ToIntFunction<Player> coinsOf,
+	                     Function<Player,Set<ExtremeCard>> cardsOn) {
+	
+	    this.elapsedSeconds = elapsedSeconds;
+	    this.sounds = Objects.requireNonNull(sounds);
+	    this.onOpenShop = Objects.requireNonNull(onOpenShop);
+	    this.coinsOf = Objects.requireNonNull(coinsOf);
+	    this.cardsOn = Objects.requireNonNull(cardsOn);
+	
+	    this.canvas = new BoardCanvas(pieceId -> {
+	        if (!visualSequenceRunning && !shopOpen && !disposed) {
+	            onPieceClick.accept(pieceId);
+	        }
+	    });
+	
+	    canvas.setOnSquareLanded(() -> sounds.play(SoundEffect.STEP));
+	    canvas.setOpaque(false);
+	    setLayout(new BorderLayout(0,10));
+	    setBackground(Theme.KOALA_BACKGROUND);
+	    setBorder(BorderFactory.createEmptyBorder(10,14,10,14));
+	
+	    JPanel header = new JPanel(new BorderLayout());
+	    header.setOpaque(false);
+	
+	    JLabel gameTitle = Theme.label("לודו קואלה",24,true);
+	    gameTitle.setForeground(Theme.KOALA_PRIMARY_DARK);
+	    header.add(gameTitle,BorderLayout.LINE_START);
+	
+	    exit = createGameButton("יציאה למסך הפתיחה",false);
+	    exit.setName("board-exit");
+	    exit.addActionListener(e -> onExit.run());
+	
+	    JPanel headerActions = new JPanel(new FlowLayout(FlowLayout.LEADING,8,0));
+	    headerActions.setOpaque(false);
+	
+	    headerActions.add(new SoundToggle(SoundToggle.Kind.MUSIC,sounds));
+	    headerActions.add(new SoundToggle(SoundToggle.Kind.EFFECTS,sounds));
+	
+	    // Extreme shop button.
+	    shopButton.setName("shop-button");
+	    shopButton.setVisible(false);
+	    shopButton.setEnabled(false);
+	
+	    shopButton.addActionListener(e -> {
+	        if (canOpenShop()) {
+	            this.onOpenShop.run();
+	        }
+	    });
+	
+	    headerActions.add(shopButton);
+	    headerActions.add(exit);
+	    header.add(headerActions,BorderLayout.LINE_END);
+	
+	    add(header,BorderLayout.NORTH);
+	
+	    JPanel boardCard = createBoardCard();
+	    boardCard.add(canvas,BorderLayout.CENTER);
+	
+	    add(boardCard,BorderLayout.CENTER);
+	    add(createSidePanel(onRoll),BorderLayout.LINE_START);
+	
+	    clockTimer = new Timer(1000,e -> clock.setText(
+	            GameClock.format(elapsedSeconds.getAsLong())));
+	
+	    clockTimer.start();
+	}
+	
+	/** Whether the current game allows opening the Extreme shop. */
+	public boolean canOpenShop() {
+	    return !disposed
+	            && !shopOpen
+	            && displayedState != null
+	            && displayedState.difficulty().hasCards()
+	            && displayedState.cardWindow() != CardWindow.CLOSED
+	            && !visualSequenceRunning
+	            && !canvas.isBusy()
+	            && !die.isRolling()
+	            && !multiplierDie.isRolling();
+	}
+
+	/** Prevent board actions while the modal shop is open. */
+	public void setShopOpen(boolean open) {
+	    shopOpen = open;
+	    updateRollButton();
+	}
+
+	/** Refresh shop visibility and availability. */
+	private void updateShopButton() {
+	    boolean extreme = displayedState != null
+	            && displayedState.difficulty().hasCards();
+
+	    shopButton.setVisible(extreme);
+	    shopButton.setEnabled(canOpenShop());
+
+	    shopButton.setToolTipText(
+	            canOpenShop()
+	                    ? "פתיחת חנות הקלפים"
+	                    : "החנות אינה זמינה בשלב הנוכחי של התור"
+	    );
+	}
 
     /** Paint the game screen using the shared Koala gradient. */
     @Override
@@ -634,12 +721,17 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     /** Plays the dice animation before requesting a roll from the Controller. */
     private void startVisualRoll(Runnable onRoll) {
-        if (displayedState == null || displayedState.phase() != GameState.Phase.WAITING_FOR_ROLL || visualSequenceRunning || canvas.isBusy() || die.isRolling()) return;
-        surpriseCard.setVisible(false);
+    	if (disposed || shopOpen || displayedState == null || displayedState.phase() != GameState.Phase.WAITING_FOR_ROLL
+    			|| visualSequenceRunning || canvas.isBusy() || die.isRolling()) {
+    	    return;
+    	}      
+    	surpriseCard.setVisible(false);
         sounds.play(SoundEffect.DICE_ROLL);
 
         // Only the dice of the coming throw tumble; a die left over from an earlier throw stays still.
-        if (displayedState.nextThrowMultiplier() != MultiplierDie.NONE) multiplierDie.animateRoll(() -> { });
+        if (displayedState.nextThrowMultiplier() != MultiplierDie.NONE) {
+            multiplierDie.animateRoll(this::updateRollButton);
+        }
         die.animateRoll(() -> {
             try {
                 if (displayedState != null && displayedState.phase() == GameState.Phase.WAITING_FOR_ROLL) onRoll.run();
@@ -674,7 +766,17 @@ public final class GameBoardView extends JPanel implements GameListener {
             JLabel counter = Theme.label(finished + "/" + GameRules.PIECES_PER_PLAYER + " בבית",12,false);
             counter.setForeground(Theme.KOALA_MUTED);
             rowTop.add(counter,BorderLayout.WEST);
-            row.add(rowTop,BorderLayout.CENTER);
+            if (state.difficulty().hasCards()) {
+                JPanel playerDetails = new JPanel(new BorderLayout(0, 3));
+                playerDetails.setOpaque(false);
+
+                playerDetails.add(rowTop, BorderLayout.NORTH);
+                playerDetails.add(createExtremePlayerInfo(player), BorderLayout.CENTER);
+
+                row.add(playerDetails, BorderLayout.CENTER);
+            } else {
+                row.add(rowTop, BorderLayout.CENTER);
+            }
             JProgressBar progress = new JProgressBar(0,GameRules.PIECES_PER_PLAYER);
             progress.setValue(finished);
             progress.setForeground(Theme.colorOf(player.color()));
@@ -688,7 +790,8 @@ public final class GameBoardView extends JPanel implements GameListener {
             shiftedRow.add(row,BorderLayout.CENTER);
             playersList.add(shiftedRow);
         }
-        int height = 52 + state.players().size() * 43;
+        int rowHeight = state.difficulty().hasCards() ? 65 : 43;
+        int height = 52 + state.players().size() * rowHeight;
         playersCard.setMinimumSize(new Dimension(0,height));
         playersCard.setPreferredSize(new Dimension(320,height));
         playersCard.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
@@ -697,13 +800,36 @@ public final class GameBoardView extends JPanel implements GameListener {
         playersList.repaint();
     }
 
-    /** Enables dice rolling only when the game and animations allow it. */
+    /** Enables actions only when the game and animations allow them. */
     private void updateRollButton() {
-        rollButton.setEnabled(displayedState != null && displayedState.phase() == GameState.Phase.WAITING_FOR_ROLL && !visualSequenceRunning && !canvas.isBusy() && !die.isRolling());
-        boolean special = displayedState != null && displayedState.specialRollPending();
-        boolean locked = displayedState != null && displayedState.diceLocked();
-        rollButton.setText(die.isRolling() ? "הקובייה מתגלגלת..." : locked ? "קוביות נעולות - צעדים בלבד"
-                : special ? "הטלה מיוחדת - UltraBoost" : "הטלת קובייה");
+        rollButton.setEnabled(
+                !disposed
+                && !shopOpen
+                && displayedState != null
+                && displayedState.phase()
+                        == GameState.Phase.WAITING_FOR_ROLL
+                && !visualSequenceRunning
+                && !canvas.isBusy()
+                && !die.isRolling()
+        );
+
+        boolean special = displayedState != null
+                && displayedState.specialRollPending();
+
+        boolean locked = displayedState != null
+                && displayedState.diceLocked();
+
+        rollButton.setText(
+                die.isRolling()
+                        ? "הקובייה מתגלגלת..."
+                        : locked
+                                ? "קוביות נעולות - צעדים בלבד"
+                                : special
+                                        ? "הטלה מיוחדת - UltraBoost"
+                                        : "הטלת קובייה"
+        );
+
+        updateShopButton();
     }
 
     /** Runs the continuation after all board visual effects finish. */
@@ -715,6 +841,10 @@ public final class GameBoardView extends JPanel implements GameListener {
 
     /** Stops the clock timer, dice animation and board effects. */
     public void stopClock() {
+    	disposed = true;
+    	shopOpen = false;
+
+    	shopButton.setEnabled(false);
         clockTimer.stop();
         die.cancelRollAnimation();
         multiplierDie.cancelRollAnimation();
@@ -727,5 +857,39 @@ public final class GameBoardView extends JPanel implements GameListener {
         visualSequenceRunning = false;
         canvas.setInteractionBlocked(false);
         canvas.stopEffects();
+    }
+    
+    /** Displays the current balance and active card effects. */
+    private JComponent createExtremePlayerInfo(Player player) {
+        JPanel panel = new JPanel(new BorderLayout(4, 0));
+        panel.setOpaque(false);
+
+        JLabel balance = Theme.label(coinsOf.applyAsInt(player) + " מטבעות", 12, true);
+
+        balance.setName("coin-balance-" + player.index());
+        balance.setForeground(new Color(145, 105, 25));
+        balance.setHorizontalAlignment(SwingConstants.RIGHT);
+
+        panel.add(balance, BorderLayout.EAST);
+
+        Set<ExtremeCard> activeCards = cardsOn.apply(player);
+
+        if (!activeCards.isEmpty()) {
+            JLabel effects = Theme.label("קלפים פעילים: " + activeCards.size(), 11, false);
+
+            effects.setName("active-cards-" + player.index());
+            effects.setForeground(Theme.KOALA_PRIMARY_DARK);
+
+            String description = activeCards.stream()
+                    .map(ExtremeCard::displayName)
+                    .sorted()
+                    .collect(java.util.stream.Collectors.joining(", "));
+
+            effects.setToolTipText(description);
+
+            panel.add(effects, BorderLayout.WEST);
+        }
+
+        return panel;
     }
 }
