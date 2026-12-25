@@ -729,7 +729,9 @@ public final class GameBoardView extends JPanel implements GameListener {
         sounds.play(SoundEffect.DICE_ROLL);
 
         // Only the dice of the coming throw tumble; a die left over from an earlier throw stays still.
-        if (displayedState.nextThrowMultiplier() != MultiplierDie.NONE) multiplierDie.animateRoll(() -> { });
+        if (displayedState.nextThrowMultiplier() != MultiplierDie.NONE) {
+            multiplierDie.animateRoll(this::updateRollButton);
+        }
         die.animateRoll(() -> {
             try {
                 if (displayedState != null && displayedState.phase() == GameState.Phase.WAITING_FOR_ROLL) onRoll.run();
