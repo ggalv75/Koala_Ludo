@@ -26,6 +26,6 @@ final class JumpRules {
         }
         state.log(owner + ": " + jump.kind().displayName() + ", "
                 + (jump.kind() == Jump.Kind.LADDER ? "עלייה" : "ירידה") + " של " + jump.length() + " צעדים");
-        return Optional.of(new Move(piece.id(), piece.step(), target, false, false));
+        return Optional.of(Move.jump(piece.id(), piece.step(), target));
     }
 }

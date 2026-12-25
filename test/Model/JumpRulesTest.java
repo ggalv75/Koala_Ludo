@@ -61,7 +61,7 @@ class JumpRulesTest {
             @Override public void onPieceMoved(Move move) { moves.add(move); }
         });
         land(engine);
-        assertEquals(List.of(new Move(0, 18, 20, false, false), new Move(0, 20, 28, false, false)), moves);
+        assertEquals(List.of(new Move(0, 18, 20, false, false), Move.jump(0, 20, 28)), moves);
         assertEquals(DOR, engine.state().currentPlayerIndex());
         assertEquals(GameState.Phase.WAITING_FOR_ROLL, engine.state().phase());
     }

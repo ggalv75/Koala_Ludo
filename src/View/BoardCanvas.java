@@ -19,6 +19,7 @@ public final class BoardCanvas extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private static final int FRAME_DELAY_MS = 16;
+    private static final long JUMP_DURATION_NS = 490_000_000L;
     private static final long LEG_DURATION_NS = 130_000_000L;
     private static final long RELEASE_DURATION_NS = 400_000_000L;
     private static final long CELEBRATION_DURATION_NS = 620_000_000L;
@@ -106,6 +107,7 @@ public final class BoardCanvas extends JPanel {
             int legs = legsOf(committedMove);
 
             long duration = committedMove.release() ? RELEASE_DURATION_NS : legs * LEG_DURATION_NS;
+            if (committedMove.jump()) duration = JUMP_DURATION_NS;
 
             motion = new Motion(committedMove, piece.color(), System.nanoTime(), duration);
 
@@ -245,7 +247,7 @@ public final class BoardCanvas extends JPanel {
     }
 
     private static int legsOf(Move move) {
-        return move.release() || move.toStep() == Piece.IN_CASTLE ? 1 : Math.max(1, Math.abs(move.toStep() - move.fromStep()));
+        return move.jump() || move.release() || move.toStep() == Piece.IN_CASTLE ? 1 : Math.max(1, Math.abs(move.toStep() - move.fromStep()));
     }
 
     private void startPlayerFinishIfReady(long now) {
@@ -342,10 +344,12 @@ public final class BoardCanvas extends JPanel {
         Board board = state.board();
         int n = board.size();
 
-        cell = Math.max(10, Math.min((getWidth() - 10) / n, (getHeight() - 10) / n));
+        int legend = board.jumps().isEmpty() ? 0 : JumpPainter.LEGEND_HEIGHT;
+        int boardHeight = getHeight() - legend;
+        cell = Math.max(10, Math.min((getWidth() - 10) / n, (boardHeight - 10) / n));
 
         originX = (getWidth() - cell * n) / 2;
-        originY = (getHeight() - cell * n) / 2;
+        originY = (boardHeight - cell * n) / 2;
         
         drawBoardSurface(g,n);
 
@@ -355,6 +359,8 @@ public final class BoardCanvas extends JPanel {
 
         board.cells().forEach((position, c) -> drawCell(g, board, position, c));
 
+        JumpPainter.draw(g, board, originX, originY, cell);
+        board.cells().forEach((position, c) -> drawCellSymbol(g, board, position, c));
         drawBlocks(g);
         drawCenter(g, board);
         drawPathPreview(g, board);
@@ -362,6 +368,7 @@ public final class BoardCanvas extends JPanel {
         drawInteractionEffects(g, board);
         drawFinishCelebration(g, board);
         drawPlayerFinishCelebration(g, board);
+        if (legend > 0) JumpPainter.drawLegend(g, getWidth(), boardHeight);
 
         g.dispose();
     }
@@ -435,7 +442,11 @@ public final class BoardCanvas extends JPanel {
         g.setColor(Theme.BORDER);
         g.setStroke(new BasicStroke(1f));
         g.drawRect(r.x, r.y, r.width, r.height);
+    }
 
+    /** Keep questions, safe stars and arrows visible above the jump graphics. */
+    private void drawCellSymbol(Graphics2D g, Board board, Position position, Cell c) {
+        Rectangle r = rect(position);
         int cx = r.x + r.width / 2;
         int cy = r.y + r.height / 2;
 
@@ -792,6 +803,14 @@ public final class BoardCanvas extends JPanel {
         int legs = legsOf(move);
 
         double progress = Math.min(1.0, Math.max(0.0, (double) (System.nanoTime() - anim.startedAt()) / anim.duration()));
+
+        if (move.jump()) {
+            Position from = board.positionOf(piece.color(), move.fromStep());
+            Jump link = board.jumpFrom(from);
+            Point point = JumpPainter.pointAt(link, board.size(), originX, originY, cell, smoothstep(progress));
+            drawPiece(g, piece, point.x, point.y, Math.max(5, (int) (cell * 0.34)));
+            return;
+        }
 
         double travelled = progress * legs;
 
