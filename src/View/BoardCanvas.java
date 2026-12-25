@@ -739,6 +739,32 @@ public final class BoardCanvas extends JPanel {
         }
 
         KoalaPiecePainter.draw(g, piece.color(), x, y, radius, piece.number());
+        if (state.isShielded(piece)) drawShield(g, x, y, radius);
+    }
+
+    /** Mark the protected piece, including while it moves. Keep its number and hit area intact. */
+    private static void drawShield(Graphics2D graphics, int x, int y, int radius) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate(x - radius * 0.72, y - radius * 0.72);
+            double scale = Math.max(4, radius * 0.48);
+            g.scale(scale, scale);
+            Path2D badge = new Path2D.Double();
+            badge.moveTo(0, -1);
+            badge.lineTo(0.9, -0.65);
+            badge.curveTo(0.9, 0.4, 0.68, 0.75, 0, 1.1);
+            badge.curveTo(-0.68, 0.75, -0.9, 0.4, -0.9, -0.65);
+            badge.closePath();
+            g.setColor(new Color(255, 206, 69));
+            g.fill(badge);
+            g.setStroke(new BasicStroke(0.25f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(new Color(31, 51, 72));
+            g.draw(badge);
+            g.draw(new java.awt.geom.Line2D.Double(0, -0.48, 0, 0.46));
+        } finally {
+            g.dispose();
+        }
     }
 
     private void drawPathPreview(Graphics2D g, Board board) {

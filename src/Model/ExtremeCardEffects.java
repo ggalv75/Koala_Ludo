@@ -14,6 +14,24 @@ final class ExtremeCardEffects {
 
     /** Called once for every new game. */
     static void registerAll(ExtremeCardShop shop) {
+        shop.registerEffect(ExtremeCard.SHIELD, new ExtremeCardShop.CardEffect() {
+            @Override
+            public List<ExtremeCardShop.Target> targets(GameState state) {
+                return CardTurnRules.shieldTargets(state).stream()
+                        .map(piece -> new ExtremeCardShop.Target("piece:" + piece.id(), "כלי " + piece.number()))
+                        .toList();
+            }
+
+            @Override
+            public boolean activate(GameState state, ExtremeCardShop.Target target) {
+                for (Piece piece : state.piecesOf(state.currentPlayer())) {
+                    if (target.id().equals("piece:" + piece.id())) {
+                        return CardTurnRules.activateShield(state, piece.id());
+                    }
+                }
+                return false;
+            }
+        });
         shop.registerEffect(ExtremeCard.SNAKE_IMMUNITY, withoutTarget(
                 state -> !state.snakeImmunityActive(), CardTurnRules::activateSnakeImmunity));
     }
