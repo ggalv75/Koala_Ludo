@@ -764,7 +764,17 @@ public final class GameBoardView extends JPanel implements GameListener {
             JLabel counter = Theme.label(finished + "/" + GameRules.PIECES_PER_PLAYER + " בבית",12,false);
             counter.setForeground(Theme.KOALA_MUTED);
             rowTop.add(counter,BorderLayout.WEST);
-            row.add(rowTop,BorderLayout.CENTER);
+            if (state.difficulty().hasCards()) {
+                JPanel playerDetails = new JPanel(new BorderLayout(0, 3));
+                playerDetails.setOpaque(false);
+
+                playerDetails.add(rowTop, BorderLayout.NORTH);
+                playerDetails.add(createExtremePlayerInfo(player), BorderLayout.CENTER);
+
+                row.add(playerDetails, BorderLayout.CENTER);
+            } else {
+                row.add(rowTop, BorderLayout.CENTER);
+            }
             JProgressBar progress = new JProgressBar(0,GameRules.PIECES_PER_PLAYER);
             progress.setValue(finished);
             progress.setForeground(Theme.colorOf(player.color()));
@@ -778,7 +788,8 @@ public final class GameBoardView extends JPanel implements GameListener {
             shiftedRow.add(row,BorderLayout.CENTER);
             playersList.add(shiftedRow);
         }
-        int height = 52 + state.players().size() * 43;
+        int rowHeight = state.difficulty().hasCards() ? 65 : 43;
+        int height = 52 + state.players().size() * rowHeight;
         playersCard.setMinimumSize(new Dimension(0,height));
         playersCard.setPreferredSize(new Dimension(320,height));
         playersCard.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
@@ -844,5 +855,39 @@ public final class GameBoardView extends JPanel implements GameListener {
         visualSequenceRunning = false;
         canvas.setInteractionBlocked(false);
         canvas.stopEffects();
+    }
+    
+    /** Displays the current balance and active card effects. */
+    private JComponent createExtremePlayerInfo(Player player) {
+        JPanel panel = new JPanel(new BorderLayout(4, 0));
+        panel.setOpaque(false);
+
+        JLabel balance = Theme.label(coinsOf.applyAsInt(player) + " מטבעות", 12, true);
+
+        balance.setName("coin-balance-" + player.index());
+        balance.setForeground(new Color(145, 105, 25));
+        balance.setHorizontalAlignment(SwingConstants.RIGHT);
+
+        panel.add(balance, BorderLayout.EAST);
+
+        Set<ExtremeCard> activeCards = cardsOn.apply(player);
+
+        if (!activeCards.isEmpty()) {
+            JLabel effects = Theme.label("קלפים פעילים: " + activeCards.size(), 11, false);
+
+            effects.setName("active-cards-" + player.index());
+            effects.setForeground(Theme.KOALA_PRIMARY_DARK);
+
+            String description = activeCards.stream()
+                    .map(ExtremeCard::displayName)
+                    .sorted()
+                    .collect(java.util.stream.Collectors.joining(", "));
+
+            effects.setToolTipText(description);
+
+            panel.add(effects, BorderLayout.WEST);
+        }
+
+        return panel;
     }
 }
