@@ -21,6 +21,7 @@ public final class GameState {
     private final TurnState turnState = new TurnState();
     private final CardTurnState cardTurn = new CardTurnState();
     private final EventIds eventIds = new EventIds();
+    private final ExtremeEconomy economy;
     private DiceRoll lastRoll;
     private DiceRoll latestRoll;
     private Phase phase = Phase.WAITING_FOR_ROLL;
@@ -37,6 +38,7 @@ public final class GameState {
     GameState(Board board, List<Player> players) {
         this.board = Objects.requireNonNull(board);
         this.players = List.copyOf(players);
+        this.economy = board.difficulty().hasCards() ? new ExtremeEconomy(players.size()) : null;
         List<Piece> created = new ArrayList<>();
         for (Player player : this.players) {
             for (int n = 1; n <= GameRules.PIECES_PER_PLAYER; n++) {
@@ -73,6 +75,8 @@ public final class GameState {
     public boolean diceLocked() { return cardTurn.diceLocked(); }
     /** Extreme: whether a shop card can be bought now, and which kind. */
     public CardWindow cardWindow() { return CardTurnRules.windowOf(this); }
+    /** Extreme: the coin balances of this game. Empty at the other levels, which have no coins. */
+    public Optional<ExtremeEconomy> economy() { return Optional.ofNullable(economy); }
     /** Return the roll awaiting a piece move, or null when no roll is active. */
     public DiceRoll lastRoll() { return lastRoll; }
     /** Return the last actual die result, including between turns. */

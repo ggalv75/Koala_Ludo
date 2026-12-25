@@ -56,6 +56,7 @@ class ExtremeFullGameTest {
         assertTrue(jumps > 0, "The games really used snakes and ladders");
         assertTrue(cards.lockedThrows > 0, "The games really used the dice lock");
         assertTrue(cards.exactMoves > 0, "The games really used the exact move");
+        assertTrue(cards.baseExits > 0, "The games really used the base exit");
     }
 
     /** Plays random legal actions until the game ends. */
@@ -64,7 +65,7 @@ class ExtremeFullGameTest {
         for (int action = 0; action < MAX_ACTIONS && state.phase() != GameState.Phase.GAME_OVER; action++) {
             switch (state.phase()) {
                 case WAITING_FOR_ROLL -> {
-                    if (state.cardWindow() == CardWindow.BEFORE_FIRST_THROW) buyRandomCard(state, random);
+                    if (state.cardWindow() == CardWindow.BEFORE_FIRST_THROW) buyRandomCard(engine, random, cards);
                     boolean locked = state.diceLocked();
                     engine.rollDice();
                     if (locked) {
@@ -86,10 +87,16 @@ class ExtremeFullGameTest {
         }
     }
 
-    private static void buyRandomCard(GameState state, Random random) {
-        boolean bought = switch (random.nextInt(4)) {
+    private static void buyRandomCard(GameEngine engine, Random random, CardCounter cards) {
+        GameState state = engine.state();
+        boolean bought = switch (random.nextInt(6)) {
             case 0 -> CardTurnRules.armConditionalReroll(state);
             case 1 -> CardTurnRules.lockDice(state, state.players().get(random.nextInt(state.players().size())));
+            case 2 -> {
+                boolean released = engine.releaseFromCastle(random.nextInt(state.pieces().size()));
+                if (released) cards.baseExits++;
+                yield released;
+            }
             default -> false;
         };
         if (bought) CardTurnRules.recordCardBought(state);
@@ -108,6 +115,7 @@ class ExtremeFullGameTest {
     private static final class CardCounter {
         private int lockedThrows;
         private int exactMoves;
+        private int baseExits;
     }
 
     /** Counts the movements that started on a jump's entry and ended on its target. */

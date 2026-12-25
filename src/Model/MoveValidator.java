@@ -54,7 +54,11 @@ public final class MoveValidator {
 
     /** Release a pawn only on six and only when its entry is not blocked. */
     static Optional<Move> releaseMove(GameState state, Piece piece, DiceRoll roll) {
-        if (!roll.isSix()) return Optional.empty();
+        return roll.isSix() ? releaseMove(state, piece) : Optional.empty();
+    }
+
+    /** Release a pawn without asking for a six (Extreme, the base exit card). */
+    static Optional<Move> releaseMove(GameState state, Piece piece) {
         Position start = state.board().positionOf(piece.color(), 0);
         if (InteractionRules.hasOpponentDoubleBlock(state, piece.ownerIndex(), start)) return Optional.empty();
         return Optional.of(new Move(piece.id(), Piece.IN_CASTLE, 0, true, false));

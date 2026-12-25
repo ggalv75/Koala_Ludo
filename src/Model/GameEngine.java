@@ -325,6 +325,25 @@ public final class GameEngine {
         return true;
     }
 
+    /**
+     * Extreme, the base exit card: put a castle piece of the current player on its start square without
+     * a six, a capture or a landing event. Allowed before the first throw, if no opponent's Double
+     * Block stands there. The turn goes on with the usual throw. Returns false if nothing changed.
+     */
+    boolean releaseFromCastle(int pieceId) {
+        if (state.cardWindow() != CardWindow.BEFORE_FIRST_THROW) return false;
+        Optional<Move> release = state.piecesOf(state.currentPlayer()).stream()
+                .filter(piece -> piece.id() == pieceId && piece.isInCastle())
+                .findFirst()
+                .flatMap(piece -> MoveValidator.releaseMove(state, piece));
+        if (release.isEmpty()) return false;
+        MovementOutcome outcome = commitMovement(release.get());
+        state.log(state.currentPlayer().name() + ": כלי יצא מהטירה בעזרת קלף");
+        publishMovement(release.get(), outcome);
+        notifyChanged();
+        return true;
+    }
+
     /** Accept only an opponent move offered by the pending surprise. */
     public boolean selectSurpriseOpponentPiece(int pieceId) {
         if (state.phase()
