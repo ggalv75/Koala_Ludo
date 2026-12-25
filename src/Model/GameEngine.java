@@ -233,6 +233,7 @@ public final class GameEngine {
                         ? surpriseThrow
                         : regularThrow;
 
+        state.eventIds().startMove();
         ThrowResult result = diceThrow.perform(state);
 
         state.setLastRoll(result.roll());
@@ -659,6 +660,7 @@ public final class GameEngine {
         Map<Position, Set<Integer>> before =
                 snapshotBlocks(from, to);
 
+        state.eventIds().startLanding();
         piece.moveTo(move.toStep());
         state.setLegalMoves(List.of());
 
