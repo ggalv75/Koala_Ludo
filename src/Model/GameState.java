@@ -73,6 +73,8 @@ public final class GameState {
     public boolean diceLocked() { return cardTurn.diceLocked(); }
     /** Extreme: whether a shop card can be bought now, and which kind. */
     public CardWindow cardWindow() { return CardTurnRules.windowOf(this); }
+    /** Extreme: whether the piece wears a shield and cannot be captured. */
+    public boolean isShielded(Piece piece) { return cardTurn.isShielded(piece.id()); }
     /** Return the roll awaiting a piece move, or null when no roll is active. */
     public DiceRoll lastRoll() { return lastRoll; }
     /** Return the last actual die result, including between turns. */

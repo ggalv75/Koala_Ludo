@@ -397,14 +397,10 @@ public final class GameEngine {
             Cell landing = state.board().cellAt(
                     piece.color(), piece.step());
 
-            Question question = openQuestionForLanding(piece, state.positionOf(piece));
-            if (question != null) {
-                pendingNotifications.add(() -> {
-                    for (GameListener listener : List.copyOf(listeners)) {
-                        listener.onQuestionRequested(question, piece.id());
-                    }
-                });
-                flushNotifications();
+            CardTurnRules.pieceLanded(state, piece);
+            Optional<QuestionLevel> questionLevel = questionLevelAt(piece);
+            if (questionLevel.isPresent()) {
+                askQuestion(piece, questionLevel.get());
                 return;
             }
 
@@ -473,6 +469,8 @@ public final class GameEngine {
             }
         }
 
+        if (askMandatoryQuestion()) return;
+
         endTurnAfterMove(
                 activePlayer,
                 activePlayer.isFinished());
@@ -480,16 +478,45 @@ public final class GameEngine {
         flushNotifications();
     }
 
-    /** FR-33–FR-35: open one question, remember its piece and pause the current turn. */
-    private Question openQuestionForLanding(Piece piece, Position destination) {
-        if (questionService == null || destination == null || state.isFinished(piece)) return null;
-        Optional<QuestionLevel> level = Objects.requireNonNull(
-                questionLevelResolver.apply(destination), "question resolver result");
-        if (level.isEmpty()) return null;
-        Question question = questionService.startQuestion(level.get());
+    /** FR-33: the level of the question on the square where the piece landed, if there is one. */
+    private Optional<QuestionLevel> questionLevelAt(Piece piece) {
+        Position destination = state.positionOf(piece);
+        if (questionService == null || destination == null || state.isFinished(piece)) return Optional.empty();
+        return Objects.requireNonNull(questionLevelResolver.apply(destination), "question resolver result");
+    }
+
+    /**
+     * FR-33–FR-35: open one question, remember its piece, pause the current turn and announce it.
+     * Extreme: any question in the chain settles a mandatory question, before the answer moves the piece.
+     */
+    private void askQuestion(Piece piece, QuestionLevel level) {
+        state.cardTurn().takePieceDueQuestion();
+        Question question = questionService.startQuestion(level);
         state.beginQuestion(question, piece.id());
         state.log("שאלה ברמה " + question.level() + " עבור " + state.players().get(piece.ownerIndex()).name());
-        return question;
+        pendingNotifications.add(() -> {
+            for (GameListener listener : List.copyOf(listeners)) {
+                listener.onQuestionRequested(question, piece.id());
+            }
+        });
+        flushNotifications();
+    }
+
+    /**
+     * Extreme, the mandatory question card: the chain of landings ended without a question, so a medium
+     * one is asked on the last square. It is dropped if the piece went back to the castle or finished.
+     * Returns true if the turn waits for the answer.
+     */
+    private boolean askMandatoryQuestion() {
+        OptionalInt due = state.cardTurn().takePieceDueQuestion();
+        if (due.isEmpty() || questionService == null) return false;
+        Piece piece = state.piece(due.getAsInt());
+        if (piece.isInCastle() || state.isFinished(piece)) {
+            state.log(state.currentPlayer().name() + ": שאלת החובה בוטלה");
+            return false;
+        }
+        askQuestion(piece, QuestionLevel.MEDIUM);
+        return true;
     }
 
     /** FR-36/FR-37: validate an answer, publish the result and immediately apply its movement. */
@@ -536,7 +563,8 @@ public final class GameEngine {
         int reachableStep = MoveValidator.furthestReachable(state, piece, targetStep);
         state.clearQuestion(); // Unblock a subsequent question triggered by the destination.
 
-        if (reachableStep == currentStep) {
+        if (reachableStep == currentStep
+                || InteractionRules.shieldForbidsLanding(state, piece, reachableStep)) {
             state.log("השאלה הסתיימה ללא שינוי במיקום הכלי.");
             endTurnAfterMove(player, player.isFinished());
             flushNotifications();

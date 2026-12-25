@@ -37,6 +37,14 @@ final class ExtremeTestSupport {
                 List.of(PlayerColor.values()).subList(0, playerCount), dice, new TestSupport.ManualClock(), surprises);
     }
 
+    /** Answer the question that waits, correctly or not. */
+    static void answer(GameEngine engine, QuestionRepository questions, boolean correct) {
+        int id = engine.state().activeQuestion().orElseThrow().id();
+        int choice = 0;
+        while (questions.isCorrect(id, choice) != correct) choice++;
+        if (engine.submitQuestionAnswer(choice).isEmpty()) throw new IllegalStateException("Answer rejected");
+    }
+
     /** Step of the physical square on the route of a colour. */
     static int stepOn(Board board, PlayerColor color, Position square) {
         int step = board.route(color).indexOf(square);

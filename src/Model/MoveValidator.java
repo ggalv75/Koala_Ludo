@@ -25,6 +25,7 @@ public final class MoveValidator {
             int target = piece.step() + steps;
             if (target > board.finishStep()) continue; // FR-26: the finish needs an exact roll
             int reachable = furthestReachable(state, piece, target);
+            if (InteractionRules.shieldForbidsLanding(state, piece, reachable)) continue;
             if (reachable == target) {
                 full.add(new Move(piece.id(), piece.step(), target, false, false));
             } else if (reachable > piece.step()) {
@@ -42,13 +43,13 @@ public final class MoveValidator {
     /**
      * The same move with one or two more steps (Extreme, the exact move card), or empty when the card
      * cannot be used on it. The longer move follows the rules of a full move: it does not pass an
-     * opponent's Double Block or the finish. Leaving the castle has no distance to add to.
+     * opponent's Double Block or the finish and does not land on a shield. Leaving the castle has no distance to add to.
      */
     static Optional<Move> extendedMove(GameState state, Move move, int extraSteps) {
         if (move.release() || extraSteps < 1 || extraSteps > GameRules.MAX_EXTRA_STEPS) return Optional.empty();
         int target = move.toStep() + extraSteps;
         if (target > state.board().finishStep()
-                || furthestReachable(state, state.piece(move.pieceId()), target) != target) return Optional.empty();
+                || !canLandOn(state, state.piece(move.pieceId()), target)) return Optional.empty();
         return Optional.of(new Move(move.pieceId(), move.fromStep(), target, false, false));
     }
 
@@ -67,6 +68,12 @@ public final class MoveValidator {
      */
     static int stepsFor(Piece piece, DiceRoll roll, Board board) {
         return piece.step() >= board.homePathStart() ? roll.homePathSteps() : roll.trackSteps();
+    }
+
+    /** Whether the piece gets to the step itself: no block on the way and no shield on the landing square. */
+    static boolean canLandOn(GameState state, Piece piece, int target) {
+        return furthestReachable(state, piece, target) == target
+                && !InteractionRules.shieldForbidsLanding(state, piece, target);
     }
 
     /** Walks square by square towards the target and stops before the first opponent Double Block (FR-31). */

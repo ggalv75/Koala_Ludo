@@ -116,10 +116,10 @@ class EventIdsTest {
         engine.rollDice();
         engine.movePiece(0);                        // 19, hard question
 
-        answerCorrectly(engine, questions);         // 22, surprise, back to 19
+        ExtremeTestSupport.answer(engine, questions, true); // 22, surprise, back to 19
         assertEquals(19, state.piece(0).step());
         assertEquals(GameState.Phase.WAITING_FOR_QUESTION_ANSWER, state.phase());
-        answerCorrectly(engine, questions);         // 22 again, the lost turn ends the move
+        ExtremeTestSupport.answer(engine, questions, true); // 22 again, the lost turn ends the move
 
         assertEquals(2, events.size());
         assertNotEquals(events.get(0), events.get(1));
@@ -151,12 +151,5 @@ class EventIdsTest {
 
     private static Position red(int step) {
         return new HardBoardLayout().routes().get(PlayerColor.RED).get(step);
-    }
-
-    private static void answerCorrectly(GameEngine engine, QuestionRepository questions) {
-        int id = engine.state().activeQuestion().orElseThrow().id();
-        int choice = 0;
-        while (!questions.isCorrect(id, choice)) choice++;
-        assertTrue(engine.submitQuestionAnswer(choice).isPresent());
     }
 }

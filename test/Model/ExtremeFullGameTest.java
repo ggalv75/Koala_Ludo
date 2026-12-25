@@ -87,9 +87,22 @@ class ExtremeFullGameTest {
     }
 
     private static void buyRandomCard(GameState state, Random random) {
-        boolean bought = switch (random.nextInt(4)) {
+        boolean bought = switch (random.nextInt(7)) {
             case 0 -> CardTurnRules.armConditionalReroll(state);
             case 1 -> CardTurnRules.lockDice(state, state.players().get(random.nextInt(state.players().size())));
+            case 2 -> {
+                List<Piece> onTrack = state.piecesOf(state.currentPlayer()).stream()
+                        .filter(piece -> !piece.isInCastle() && piece.step() < state.board().homePathStart()).toList();
+                if (onTrack.isEmpty()) yield false;
+                state.cardTurn().addShield(onTrack.get(random.nextInt(onTrack.size())).id());
+                yield true;
+            }
+            case 3 -> {
+                Player rival = state.players().get(random.nextInt(state.players().size()));
+                if (rival == state.currentPlayer() || rival.isFinished()) yield false;
+                state.cardTurn().addOwedQuestion(rival.index());
+                yield true;
+            }
             default -> false;
         };
         if (bought) CardTurnRules.recordCardBought(state);

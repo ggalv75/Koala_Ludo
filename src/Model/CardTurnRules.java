@@ -76,6 +76,33 @@ final class CardTurnRules {
     }
 
     /**
+     * Mandatory question: the first landing of the player on the shared track, in the player's own turn,
+     * uses the card. The engine asks the question when the chain of landings ends.
+     */
+    static void pieceLanded(GameState state, Piece piece) {
+        boolean onSharedTrack = !piece.isInCastle() && piece.step() < state.board().homePathStart();
+        if (!onSharedTrack || piece.ownerIndex() != state.currentPlayerIndex()) return;
+        if (state.cardTurn().removeOwedQuestion(piece.ownerIndex())) {
+            state.cardTurn().setPieceDueQuestion(piece.id());
+        }
+    }
+
+    /**
+     * Called by {@link TurnManager#passTurn} when the turn of a player comes, before it is checked
+     * whether the player loses it: a shield ends also when the turn is lost.
+     */
+    static void turnReached(GameState state, Player player) {
+        for (Piece piece : state.piecesOf(player)) {
+            if (state.cardTurn().removeShield(piece.id())) state.log(player.name() + ": אפוד ההגנה פג");
+        }
+    }
+
+    /** Called by {@link TurnManager#passTurn} for a turn that was played or lost: an unused question ends. */
+    static void turnEnded(GameState state, Player player) {
+        if (state.cardTurn().removeOwedQuestion(player.index())) state.log(player.name() + ": שאלת החובה פקעה");
+    }
+
+    /**
      * Called by {@link TurnManager#passTurn} after the next player was chosen. A player who loses a
      * turn is never chosen, so a waiting lock is kept for the turn in which that player rolls.
      */
