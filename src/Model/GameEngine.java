@@ -498,6 +498,10 @@ public final class GameEngine {
             nextMove = resolution.movement()
                     .orElse(null);
 
+            if (resolution.coins() != 0) {
+                shop.applySurpriseCoins(state, landingOwner.index(), resolution.coins());
+            }
+
             if (resolution.requiresOpponentSelection()) {
                 offerOpponentMoves(landingOwner);
             }
