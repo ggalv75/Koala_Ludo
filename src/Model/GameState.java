@@ -20,6 +20,7 @@ public final class GameState {
     private int currentPlayerIndex;
     private final TurnState turnState = new TurnState();
     private final CardTurnState cardTurn = new CardTurnState();
+    private final EventIds eventIds = new EventIds();
     private DiceRoll lastRoll;
     private DiceRoll latestRoll;
     private Phase phase = Phase.WAITING_FOR_ROLL;
@@ -177,6 +178,8 @@ public final class GameState {
     TurnState turnState() { return turnState; }
     /** Extreme: turn bookkeeping of the shop cards. */
     CardTurnState cardTurn() { return cardTurn; }
+    /** Extreme: ids of the monetary events, so none is charged or credited twice. */
+    EventIds eventIds() { return eventIds; }
     /** Update the active roll and retain non-null results for the persistent die display. */
     void setLastRoll(DiceRoll roll) {
         this.lastRoll = roll;
