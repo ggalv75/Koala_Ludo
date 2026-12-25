@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * When a shop card may be bought in a turn, and the cards that change the throw or the move: the
- * conditional reroll, the dice lock and the exact move (Extreme level only).
+ * When a shop card may be bought in a turn, and the two cards that change the dice: the conditional
+ * reroll and the dice lock (Extreme level only).
  *
  * <p>The card shop is responsible for prices and coins. To sell a card it checks the balance, calls
  * the method of the card, and only if that returns true it charges the player and calls
