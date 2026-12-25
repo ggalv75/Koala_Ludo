@@ -39,6 +39,19 @@ public final class MoveValidator {
         return List.copyOf(choices);
     }
 
+    /**
+     * The same move with one or two more steps (Extreme, the exact move card), or empty when the card
+     * cannot be used on it. The longer move follows the rules of a full move: it does not pass an
+     * opponent's Double Block or the finish. Leaving the castle has no distance to add to.
+     */
+    static Optional<Move> extendedMove(GameState state, Move move, int extraSteps) {
+        if (move.release() || extraSteps < 1 || extraSteps > GameRules.MAX_EXTRA_STEPS) return Optional.empty();
+        int target = move.toStep() + extraSteps;
+        if (target > state.board().finishStep()
+                || furthestReachable(state, state.piece(move.pieceId()), target) != target) return Optional.empty();
+        return Optional.of(new Move(move.pieceId(), move.fromStep(), target, false, false));
+    }
+
     /** Release a pawn only on six and only when its entry is not blocked. */
     static Optional<Move> releaseMove(GameState state, Piece piece, DiceRoll roll) {
         if (!roll.isSix()) return Optional.empty();

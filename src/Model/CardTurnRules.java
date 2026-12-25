@@ -1,8 +1,11 @@
 package Model;
 
+import java.util.List;
+import java.util.Optional;
+
 /**
- * When a shop card may be bought in a turn, and the two cards that change the dice: the conditional
- * reroll and the dice lock (Extreme level only).
+ * When a shop card may be bought in a turn, and the cards that change the throw or the move: the
+ * conditional reroll, the dice lock and the exact move (Extreme level only).
  *
  * <p>The card shop is responsible for prices and coins. To sell a card it checks the balance, calls
  * the method of the card, and only if that returns true it charges the player and calls
@@ -51,6 +54,24 @@ final class CardTurnRules {
         if (state.cardTurn().lockWaitsFor(rival.index())) return false;
         state.cardTurn().addWaitingLock(rival.index());
         state.log("הקוביות של " + rival.name() + " יינעלו בתור הבא");
+        return true;
+    }
+
+    /**
+     * Exact move: adds one or two steps to a legal move of the chosen piece. Buying the card is also
+     * the choice of the piece, so the longer move becomes the only legal one and the player cannot lose
+     * the card by moving another piece. The piece moves when {@link GameEngine#movePiece} is called,
+     * after the card was paid for. The dice do not change, so a six still earns another throw.
+     */
+    static boolean extendMove(GameState state, int pieceId, int extraSteps) {
+        if (windowOf(state) != CardWindow.CHOOSING_PIECE) return false;
+        Optional<Move> longer = state.legalMoves().stream()
+                .filter(move -> move.pieceId() == pieceId)
+                .findFirst()
+                .flatMap(move -> MoveValidator.extendedMove(state, move, extraSteps));
+        if (longer.isEmpty()) return false;
+        state.setLegalMoves(List.of(longer.get()));
+        state.log(state.currentPlayer().name() + ": תנועה מדויקת, הכלי יתקדם " + longer.get().steps() + " צעדים");
         return true;
     }
 
