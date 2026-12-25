@@ -13,9 +13,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Whole Extreme games from the first throw to the history file (Koala-Extreme-Final, p. 6): random
- * boards with two ladders and two snakes, random moves, answers and cards. The seeds are fixed, so a
- * failure can be repeated. Owner: Gal (Extreme).
+ * Whole Extreme games from the first throw to the history file (Koala-Extreme-Final, p. 6): the
+ * boards of the real game, random moves, answers and cards. The seeds are fixed, so a failure can be
+ * repeated. Owner: Gal (Extreme).
  */
 class ExtremeFullGameTest {
 
@@ -32,16 +32,16 @@ class ExtremeFullGameTest {
         QuestionRepository questions = QuestionRepository.fromResources();
         GameHistoryRepository history = new GameHistoryRepository(folder.resolve("history.csv"));
         int jumps = 0;
-        int lockedThrows = 0;
+        CardCounter cards = new CardCounter();
         for (int seed = 1; seed <= GAMES_EACH; seed++) {
             Random random = new Random(1000L * playerCount + seed);
-            GameEngine engine = ExtremeTestSupport.engine(ExtremeTestSupport.randomBoardWithJumps(random, 2),
+            GameEngine engine = ExtremeTestSupport.engine(BoardFactory.create(Difficulty.EXTREME, random),
                     playerCount, new Dice(random), new SurpriseSelector(random));
             engine.configureQuestions(new QuestionService(questions));
             JumpCounter counter = new JumpCounter(engine.state());
             engine.addListener(counter);
 
-            lockedThrows += play(engine, random);
+            play(engine, random, cards);
 
             jumps += counter.jumps;
             GameState state = engine.state();
@@ -54,13 +54,13 @@ class ExtremeFullGameTest {
         assertEquals(GAMES_EACH, saved.size());
         assertTrue(saved.stream().allMatch(entry -> entry.difficulty() == Difficulty.EXTREME));
         assertTrue(jumps > 0, "The games really used snakes and ladders");
-        assertTrue(lockedThrows > 0, "The games really used the dice lock");
+        assertTrue(cards.lockedThrows > 0, "The games really used the dice lock");
+        assertTrue(cards.exactMoves > 0, "The games really used the exact move");
     }
 
-    /** Plays random legal actions until the game ends and returns how many throws had locked dice. */
-    private static int play(GameEngine engine, Random random) {
+    /** Plays random legal actions until the game ends. */
+    private static void play(GameEngine engine, Random random, CardCounter cards) {
         GameState state = engine.state();
-        int lockedThrows = 0;
         for (int action = 0; action < MAX_ACTIONS && state.phase() != GameState.Phase.GAME_OVER; action++) {
             switch (state.phase()) {
                 case WAITING_FOR_ROLL -> {
@@ -68,11 +68,12 @@ class ExtremeFullGameTest {
                     boolean locked = state.diceLocked();
                     engine.rollDice();
                     if (locked) {
-                        lockedThrows++;
+                        cards.lockedThrows++;
                         assertFalse(state.latestRoll().hasMultiplier(), "Locked dice roll no multiplier");
                     }
                 }
                 case WAITING_FOR_MOVE, WAITING_FOR_SURPRISE_CHOICE -> {
+                    if (state.cardWindow() == CardWindow.CHOOSING_PIECE && buyExactMove(state, random)) cards.exactMoves++;
                     List<Move> moves = state.legalMoves();
                     assertTrue(engine.movePiece(moves.get(random.nextInt(moves.size())).pieceId()));
                 }
@@ -83,16 +84,43 @@ class ExtremeFullGameTest {
                 assertTrue(piece.step() >= Piece.IN_CASTLE && piece.step() <= state.board().finishStep());
             }
         }
-        return lockedThrows;
     }
 
     private static void buyRandomCard(GameState state, Random random) {
-        boolean bought = switch (random.nextInt(4)) {
+        boolean bought = switch (random.nextInt(7)) {
             case 0 -> CardTurnRules.armConditionalReroll(state);
             case 1 -> CardTurnRules.lockDice(state, state.players().get(random.nextInt(state.players().size())));
+            case 2 -> {
+                List<Piece> onTrack = state.piecesOf(state.currentPlayer()).stream()
+                        .filter(piece -> !piece.isInCastle() && piece.step() < state.board().homePathStart()).toList();
+                if (onTrack.isEmpty()) yield false;
+                state.cardTurn().addShield(onTrack.get(random.nextInt(onTrack.size())).id());
+                yield true;
+            }
+            case 3 -> {
+                Player rival = state.players().get(random.nextInt(state.players().size()));
+                if (rival == state.currentPlayer() || rival.isFinished()) yield false;
+                state.cardTurn().addOwedQuestion(rival.index());
+                yield true;
+            }
             default -> false;
         };
         if (bought) CardTurnRules.recordCardBought(state);
+    }
+
+    /** Tries the card on a random piece in every fourth move. */
+    private static boolean buyExactMove(GameState state, Random random) {
+        if (random.nextInt(4) != 0) return false;
+        Move move = state.legalMoves().get(random.nextInt(state.legalMoves().size()));
+        boolean bought = CardTurnRules.extendMove(state, move.pieceId(), 1 + random.nextInt(2));
+        if (bought) CardTurnRules.recordCardBought(state);
+        return bought;
+    }
+
+    /** How often the cards really changed a throw or a move. */
+    private static final class CardCounter {
+        private int lockedThrows;
+        private int exactMoves;
     }
 
     /** Counts the movements that started on a jump's entry and ended on its target. */

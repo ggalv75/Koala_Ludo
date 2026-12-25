@@ -1,5 +1,8 @@
 package Model;
 
+import java.util.List;
+import java.util.Optional;
+
 /**
  * Purchase windows and activation of turn-based card effects (Extreme level only).
  *
@@ -59,6 +62,51 @@ final class CardTurnRules {
         state.cardTurn().addWaitingLock(rival.index());
         state.log("הקוביות של " + rival.name() + " יינעלו בתור הבא");
         return true;
+    }
+
+    /**
+     * Exact move: adds one or two steps to a legal move of the chosen piece. Buying the card is also
+     * the choice of the piece, so the longer move becomes the only legal one and the player cannot lose
+     * the card by moving another piece. The piece moves when {@link GameEngine#movePiece} is called,
+     * after the card was paid for. The dice do not change, so a six still earns another throw.
+     */
+    static boolean extendMove(GameState state, int pieceId, int extraSteps) {
+        if (windowOf(state) != CardWindow.CHOOSING_PIECE) return false;
+        Optional<Move> longer = state.legalMoves().stream()
+                .filter(move -> move.pieceId() == pieceId)
+                .findFirst()
+                .flatMap(move -> MoveValidator.extendedMove(state, move, extraSteps));
+        if (longer.isEmpty()) return false;
+        state.setLegalMoves(List.of(longer.get()));
+        state.log(state.currentPlayer().name() + ": תנועה מדויקת, הכלי יתקדם " + longer.get().steps() + " צעדים");
+        return true;
+    }
+
+    /**
+     * Mandatory question: the first landing of the player on the shared track, in the player's own turn,
+     * uses the card. The engine asks the question when the chain of landings ends.
+     */
+    static void pieceLanded(GameState state, Piece piece) {
+        boolean onSharedTrack = !piece.isInCastle() && piece.step() < state.board().homePathStart();
+        if (!onSharedTrack || piece.ownerIndex() != state.currentPlayerIndex()) return;
+        if (state.cardTurn().removeOwedQuestion(piece.ownerIndex())) {
+            state.cardTurn().setPieceDueQuestion(piece.id());
+        }
+    }
+
+    /**
+     * Called by {@link TurnManager#passTurn} when the turn of a player comes, before it is checked
+     * whether the player loses it: a shield ends also when the turn is lost.
+     */
+    static void turnReached(GameState state, Player player) {
+        for (Piece piece : state.piecesOf(player)) {
+            if (state.cardTurn().removeShield(piece.id())) state.log(player.name() + ": אפוד ההגנה פג");
+        }
+    }
+
+    /** Called by {@link TurnManager#passTurn} for a turn that was played or lost: an unused question ends. */
+    static void turnEnded(GameState state, Player player) {
+        if (state.cardTurn().removeOwedQuestion(player.index())) state.log(player.name() + ": שאלת החובה פקעה");
     }
 
     /**

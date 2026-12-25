@@ -70,14 +70,16 @@ class EventIdsTest {
                 balances.add(economy.balanceOf(GAL));
             }
         });
-        state.piece(0).moveTo(14);
+        state.piece(0).moveTo(13);
         ExtremeTestSupport.put(engine, 1, 0, ladderStart);
         ExtremeTestSupport.put(engine, 2, 0, ladderEnd);
         ExtremeTestSupport.put(engine, 3, 0, red(31));
 
         engine.rollDice();                          // 6 x (2 - 1)
+        assertTrue(CardTurnRules.extendMove(state, 0, 1));
         assertTrue(economy.tryPurchase(GAL, ExtremeCard.EXACT_MOVE, state.eventIds().purchase()));
-        assertTrue(engine.movePiece(0));            // 20, ladder to 28
+        CardTurnRules.recordCardBought(state);
+        assertTrue(engine.movePiece(0));            // 13 + 6 + 1 = 20, ladder to 28
         engine.rollDice();                          // 3 x (2 - 1)
         assertTrue(engine.movePiece(0));            // 31
 
@@ -114,10 +116,10 @@ class EventIdsTest {
         engine.rollDice();
         engine.movePiece(0);                        // 19, hard question
 
-        answerCorrectly(engine, questions);         // 22, surprise, back to 19
+        ExtremeTestSupport.answer(engine, questions, true); // 22, surprise, back to 19
         assertEquals(19, state.piece(0).step());
         assertEquals(GameState.Phase.WAITING_FOR_QUESTION_ANSWER, state.phase());
-        answerCorrectly(engine, questions);         // 22 again, the lost turn ends the move
+        ExtremeTestSupport.answer(engine, questions, true); // 22 again, the lost turn ends the move
 
         assertEquals(2, events.size());
         assertNotEquals(events.get(0), events.get(1));
@@ -149,12 +151,5 @@ class EventIdsTest {
 
     private static Position red(int step) {
         return new HardBoardLayout().routes().get(PlayerColor.RED).get(step);
-    }
-
-    private static void answerCorrectly(GameEngine engine, QuestionRepository questions) {
-        int id = engine.state().activeQuestion().orElseThrow().id();
-        int choice = 0;
-        while (!questions.isCorrect(id, choice)) choice++;
-        assertTrue(engine.submitQuestionAnswer(choice).isPresent());
     }
 }

@@ -12,7 +12,8 @@ final class JumpRules {
      * <ul>
      *   <li>the current player's piece lands on a snake while protected by snake immunity;</li>
      *   <li>its own route does not reach the target, for example a snake close to the start square;</li>
-     *   <li>an opponent's Double Block stands on the way or on the target.</li>
+     *   <li>an opponent's Double Block stands on the way or on the target;</li>
+     *   <li>the only opponent on the target wears a shield.</li>
      * </ul>
      * The engine commits the movement like any other one, so a single opponent on the target is
      * captured by the usual rules. A piece that stayed activates the jump again only after a new landing.
@@ -27,7 +28,7 @@ final class JumpRules {
         }
         int target = piece.step() + jump.signedSteps();
         boolean onRoute = jump.target().equals(state.board().positionOf(piece.color(), target));
-        if (!onRoute || MoveValidator.furthestReachable(state, piece, target) != target) {
+        if (!onRoute || !MoveValidator.canLandOn(state, piece, target)) {
             state.log(owner + ": ה" + jump.kind().displayName() + " חסום, הכלי נשאר במקומו");
             return Optional.empty();
         }

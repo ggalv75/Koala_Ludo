@@ -10,7 +10,8 @@ public final class SurpriseMovement {
 
     /**
      * Calculate backward movement, stopping at the start square or
-     * immediately before an opponent's Double Block.
+     * immediately before an opponent's Double Block. A landing on a shield is
+     * cancelled, and the piece stays where it is (Extreme).
      * Castle and finished pieces cannot move backward.
      */
     public static Optional<Move> backward(
@@ -36,7 +37,8 @@ public final class SurpriseMovement {
         int reachable = MoveValidator.furthestReachable(
                 state, piece, target);
 
-        if (reachable == piece.step()) {
+        if (reachable == piece.step()
+                || InteractionRules.shieldForbidsLanding(state, piece, reachable)) {
             return Optional.empty();
         }
 

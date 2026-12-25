@@ -130,21 +130,26 @@ public final class TurnManager {
      * the place of the player's own turn: the regular throw is kept and comes right after it, also
      * when the special throw has no legal move. A lost turn (FR-22) drawn during the special throw
      * cancels that kept throw instead of a later turn, as for a kept six (5 December clarification).
+     * Extreme: shields end when their owner's turn comes, and a mandatory question ends with the turn of
+     * its target, both also in a lost turn (Koala-Extreme-Final, p. 5).
      * Only the active roll is cleared; the die keeps showing {@link GameState#latestRoll()}.
      */
     static void passTurn(GameState state) {
         List<Player> players = state.players();
         TurnState turn = state.turnState();
         int next = state.currentPlayerIndex();
+        CardTurnRules.turnEnded(state, state.currentPlayer());
         // Each finished player is skipped and each lost turn is used up once, so 2n steps always reach a player.
         for (int guard = 0; guard < 2 * players.size(); guard++) {
             next = (next + 1) % players.size();
             Player candidate = players.get(next);
             if (candidate.isFinished()) continue;
+            CardTurnRules.turnReached(state, candidate);
             if (turn.takeLostTurn(candidate.index())) {
                 // FR-22: a skipped turn also cancels a deferred UltraBoost throw, whatever came first.
                 turn.takeDeferredSpecialRoll(candidate.index());
                 state.log(candidate.name() + " מפסיד/ה את התור הזה");
+                CardTurnRules.turnEnded(state, candidate);
                 continue;
             }
             break;

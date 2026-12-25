@@ -59,13 +59,26 @@ public final class InteractionRules {
     public static Optional<Piece> capturableOpponent(GameState state, Piece arriving) {
         Objects.requireNonNull(state);
         Objects.requireNonNull(arriving);
-        Position square = state.positionOf(arriving);
+        return opponentToCapture(state, arriving.ownerIndex(), state.positionOf(arriving));
+    }
+
+    /**
+     * Extreme: a landing that would capture a piece with a shield is not allowed. The square may be
+     * passed. Asked before the movement, so {@code piece} still stands on its old step.
+     */
+    static boolean shieldForbidsLanding(GameState state, Piece piece, int step) {
+        return opponentToCapture(state, piece.ownerIndex(), state.board().positionOf(piece.color(), step))
+                .filter(state::isShielded).isPresent();
+    }
+
+    /** The opposing piece that a piece of the given player captures by landing on the square. */
+    private static Optional<Piece> opponentToCapture(GameState state, int movingOwner, Position square) {
         if (square == null) return Optional.empty();
         Cell cell = state.board().cellAt(square);
         if (cell == null || cell.isProtected()) return Optional.empty();
         List<Piece> opponents = new ArrayList<>();
         for (Piece piece : piecesAt(state, square)) {
-            if (piece.ownerIndex() != arriving.ownerIndex()) opponents.add(piece);
+            if (piece.ownerIndex() != movingOwner) opponents.add(piece);
         }
         return opponents.size() == 1 ? Optional.of(opponents.get(0)) : Optional.empty();
     }
