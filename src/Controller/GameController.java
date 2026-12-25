@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.swing.SwingUtilities;
 import java.awt.Window;
+import java.util.function.Consumer;
 
 /**
  * Routes player actions and question Observer events between the Model and
@@ -26,6 +27,7 @@ public final class GameController {
 	private GameEngine engine;
 	private GameBoardView boardView;
 	private GameSetupView setupView;
+	private final Consumer<Window> extremeWelcome;
 
 	/** Controller without audio (used by tests). */
 	public GameController() {
@@ -57,11 +59,15 @@ public final class GameController {
 	}
 
 	private GameController(GameSounds sounds, GameHistoryRepository history,
-			AdminAuthenticator authenticator, ApplicationData applicationData) {
-		this.sounds = Objects.requireNonNull(sounds);
-		this.history = Objects.requireNonNull(history);
-		this.authenticator = Objects.requireNonNull(authenticator);
-		this.applicationData = applicationData;
+	        AdminAuthenticator authenticator, ApplicationData applicationData) {
+	    this.sounds = Objects.requireNonNull(sounds);
+	    this.history = Objects.requireNonNull(history);
+	    this.authenticator = Objects.requireNonNull(authenticator);
+	    this.applicationData = applicationData;
+	    // Extreme: keep automated controller tests independent of modal dialogs.
+	    this.extremeWelcome = applicationData != null
+	            ? ExtremeWelcomeDialog::show
+	            : owner -> {};
 	}
 
 	/** A history file in the temp folder that is deleted when the JVM exits. */
@@ -208,10 +214,16 @@ public final class GameController {
 				showResults(result);
 			}
 		});
+		
 		window.showScreen(boardView);
-		// FR-48: the game time starts now that the board is on the screen, not when loading began.
-		engine.boardShown();
 		boardView.onStateChanged(engine.state());
+		// Extreme: display the introduction over the game board
+		// before starting the game clock.
+		if (difficulty.hasCards()) {
+		    extremeWelcome.accept(SwingUtilities.getWindowAncestor(boardView));
+		}
+		// FR-48: start the game clock after the board is ready.
+		engine.boardShown();
 	}
 
 	/** Wait for the move to render before opening the mandatory question dialog. */

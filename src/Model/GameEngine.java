@@ -155,6 +155,10 @@ public final class GameEngine {
 
     /** Game time for the clock on the board (FR-48). */
     public long elapsedSeconds() {
+        // Extreme: keep the displayed game time at zero during onboarding.
+        if (state.difficulty().hasCards() && !boardShown) {
+            return 0;
+        }
         return gameClock.elapsedSeconds();
     }
 
