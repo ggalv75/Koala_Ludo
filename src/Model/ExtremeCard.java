@@ -8,7 +8,7 @@ public enum ExtremeCard {
     DICE_LOCK("נעילת קוביות", 50),
     DOUBLE_REWARD("כפל תגמול", 15),
     MANDATORY_QUESTION("שאלת חובה", 40),
-    BASE_EXIT("יציאה מהבסיס", 50),
+    BASE_EXIT("יציאה מהבסיס", 100),
     CONDITIONAL_REROLL("גלגול חוזר מותנה", 30),
     SNAKE_IMMUNITY("חסינות נחש", 20);
 
