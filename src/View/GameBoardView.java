@@ -51,7 +51,7 @@ public final class GameBoardView extends JPanel implements GameListener {
     private Timer surpriseTimer;
     private final JLabel surpriseInfo = Theme.label("",14,true);
     private JPanel surpriseCard;
-    private final JButton shopButton = createGameButton("חנות הקלפים", false);
+    private final JButton shopButton = createShopButton();
     private final Runnable onOpenShop;
     private final ToIntFunction<Player> coinsOf;
     private final Function<Player, Set<ExtremeCard>> cardsOn;
@@ -140,9 +140,10 @@ public final class GameBoardView extends JPanel implements GameListener {
 	        }
 	    });
 	
-	    headerActions.add(shopButton);
+	    // Extreme: place the highlighted shop button to the right of the sound controls.
+	    headerActions.add(shopButton, 0);
 	    headerActions.add(exit);
-	    header.add(headerActions,BorderLayout.LINE_END);
+	    header.add(headerActions, BorderLayout.LINE_END);
 	
 	    add(header,BorderLayout.NORTH);
 	
@@ -337,6 +338,87 @@ public final class GameBoardView extends JPanel implements GameListener {
         button.setRolloverEnabled(true);
         button.setBorder(BorderFactory.createEmptyBorder(10,20,10,20));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return button;
+    }
+    
+    /**
+     * Creates the highlighted Extreme shop button.
+     * Uses a dedicated gold palette without affecting other game controls.
+     */
+    private static JButton createShopButton() {
+        JButton button = new JButton("חנות הקלפים") {
+            private static final long serialVersionUID = 1L;
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                Color fill;
+                // Extreme: distinguish normal, hover, pressed and disabled states.
+                if (!isEnabled()) {
+                    fill = new Color(224, 216, 190);
+                } else if (getModel().isPressed()) {
+                    fill = new Color(194, 147, 43);
+                } else if (getModel().isRollover()) {
+                    fill = new Color(218, 169, 62);
+                } else {
+                    fill = new Color(232, 189, 85);
+                }
+                g2.setColor(fill);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+                g2.setColor(isEnabled()
+                        ? new Color(196, 154, 55)
+                        : new Color(201, 193, 169));
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
+                // Preserve keyboard accessibility with a subtle focus indicator.
+                if (isEnabled() && isFocusOwner()) {
+                    g2.setColor(new Color(89, 67, 19));
+                    g2.drawRoundRect(3, 3, getWidth() - 7, getHeight() - 7, 10, 10);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        button.setFont(Theme.font(16, true));
+        button.setForeground(new Color(89, 67, 19));
+        button.setContentAreaFilled(false);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setOpaque(false);
+        button.setRolloverEnabled(true);
+        button.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        // Extreme: draw a scalable coin icon without external image resources.
+        button.setIcon(new Icon() {
+            @Override
+            public int getIconWidth() {
+                return 24;
+            }
+            @Override
+            public int getIconHeight() {
+                return 24;
+            }
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(169, 119, 30));
+                g2.fillOval(x + 1, y + 1, 22, 22);
+                g2.setColor(new Color(255, 221, 128));
+                g2.fillOval(x + 3, y + 3, 18, 18);
+                g2.setColor(new Color(196, 144, 40));
+                g2.drawOval(x + 5, y + 5, 14, 14);
+                g2.fillOval(x + 10, y + 10, 4, 4);
+                g2.dispose();
+            }
+        });
+        button.setIconTextGap(12);
+        button.setHorizontalTextPosition(SwingConstants.LEFT);
+        button.setHorizontalAlignment(SwingConstants.CENTER);
+        // Match the existing header height while making the shop more prominent.
+        button.setPreferredSize(new Dimension(270,
+                createGameButton("יציאה למסך הפתיחה", false).getPreferredSize().height));
         return button;
     }
 
