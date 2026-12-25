@@ -110,7 +110,11 @@ public final class SurpriseStrategies {
         }
     }
 
-    /** FR-42: move backward, respecting the start and opponent blocks. */
+    /**
+     * FR-42: move backward, respecting the start and opponent blocks.
+     * Extreme: shorten forced backward movement when landing would
+     * require capturing a shielded opponent.
+     */
     public static final class MoveBackwardThreeStrategy
             implements SurpriseStrategy {
 

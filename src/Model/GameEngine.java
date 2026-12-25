@@ -368,43 +368,47 @@ public final class GameEngine {
 
     /** Accept only an opponent move offered by the pending surprise. */
     public boolean selectSurpriseOpponentPiece(int pieceId) {
-        if (state.phase()
-                != GameState.Phase.WAITING_FOR_SURPRISE_CHOICE) {
-
+        if (state.phase() != GameState.Phase.WAITING_FOR_SURPRISE_CHOICE) {
             rejectAction("אין כרגע בחירת כלי יריב.");
             return false;
         }
-
-        Optional<Move> move = state.legalMoves()
-                .stream()
-                .filter(candidate ->
-                        candidate.pieceId() == pieceId)
+        Optional<Move> move = state.legalMoves().stream()
+                .filter(candidate -> candidate.pieceId() == pieceId)
                 .findFirst();
-
         if (move.isEmpty()) {
             rejectAction("בחר כלי יריב מסומן.");
             return false;
         }
-
         int roll = dice.roll().value();
         int steps = (roll + 1) / 2;
-
-        Optional<Move> actualMove =
-                SurpriseMovement.backward(
-                        state, pieceId, steps);
-
+        // Extreme: forced backward movement is shortened when its destination is shielded.
+        Optional<Move> actualMove = SurpriseMovement.backward(state, pieceId, steps);
         if (actualMove.isEmpty()) {
-            rejectAction("לא ניתן להזיז את הכלי שנבחר.");
-            return false;
+            // Preserve the original behavior in Easy, Medium and Hard.
+            if (!state.difficulty().hasCards()) {
+                rejectAction("לא ניתן להזיז את הכלי שנבחר.");
+                return false;
+            }
+            // Extreme: consume the surprise roll even when no legal landing exists.
+            // Prevent repeated rolls or selecting another piece after seeing the result.
+            state.log("קוביית ההפתעה: " + roll + " - תנועה לאחור: " + steps);
+            state.log("תנועת ההפתעה בוטלה: אין יעד חוקי.");
+            state.setFeedbackMessage(null);
+            state.setLegalMoves(List.of());
+            state.setPhase(GameState.Phase.RESOLVING_EFFECTS);
+            // Extreme: resolve any pending mandatory question before completing the turn.
+            if (askMandatoryQuestion()) {
+                return true;
+            }
+            Player activePlayer = state.currentPlayer();
+            endTurnAfterMove(activePlayer, activePlayer.isFinished());
+            flushNotifications();
+            return true;
         }
-
-        state.log(
-                "קוביית ההפתעה: " + roll
-                        + " — תנועה לאחור: " + steps);
-
+        state.log("קוביית ההפתעה: " + roll + " - תנועה לאחור: " + steps);
         state.setFeedbackMessage(null);
+        // Extreme: a shortened move triggers all effects of its actual landing square.
         apply(actualMove.get());
-
         return true;
     }
 
@@ -603,12 +607,19 @@ public final class GameEngine {
         int currentStep = piece.step();
         int requestedStep = currentStep + questionMovementRules.signedSteps(answer);
         int finish = state.board().finishStep();
-
         // A question does not bypass the exact-finish rule or move backwards into the castle.
         int targetStep = requestedStep > finish ? currentStep : Math.max(0, requestedStep);
-        int reachableStep = MoveValidator.furthestReachable(state, piece, targetStep);
+        int reachableStep;
+        if (targetStep < currentStep) {
+            // Extreme: shorten forced backward movement if the destination is shielded.
+            // Original difficulty levels retain their existing movement rules.
+            reachableStep = MoveValidator.furthestLegalBackwardLanding(state, piece, targetStep);
+        } else {
+            reachableStep = MoveValidator.furthestReachable(state, piece, targetStep);
+        }
         state.clearQuestion(); // Unblock a subsequent question triggered by the destination.
-
+        // Extreme: a shield prevents any landing that would capture a protected opponent.
+        // If no legal movement remains, finish the event without triggering another landing.
         if (reachableStep == currentStep
                 || InteractionRules.shieldForbidsLanding(state, piece, reachableStep)) {
             state.log("השאלה הסתיימה ללא שינוי במיקום הכלי.");
@@ -620,6 +631,7 @@ public final class GameEngine {
                 false, reachableStep != targetStep);
         state.log((reachableStep > currentStep ? "התקדמות " : "חזרה ")
                 + Math.abs(reachableStep - currentStep) + " צעדים בעקבות השאלה.");
+        // Extreme: a shortened move triggers all effects of its actual landing square.
         apply(effectMove);
         return reachableStep - currentStep;
     }
@@ -627,40 +639,33 @@ public final class GameEngine {
     /** Offer movable opponent pawns; roll only after a valid selection. */
     private void offerOpponentMoves(Player landingOwner) {
         List<Move> options = new ArrayList<>();
-
         for (Piece candidate : state.pieces()) {
-            if (candidate.ownerIndex()
-                    == landingOwner.index()) {
-
+            if (candidate.ownerIndex() == landingOwner.index()) {
                 continue;
             }
-
-            if (state.players()
-                    .get(candidate.ownerIndex())
-                    .isFinished()) {
-
+            if (state.players().get(candidate.ownerIndex()).isFinished()) {
                 continue;
             }
-
-            SurpriseMovement.backward(
-                    state, candidate.id(), 1)
-                    .ifPresent(options::add);
+            // Extreme: check all possible backward distances because a shield
+            // prevents landing on its square but does not block passage.
+            // Original difficulty levels retain the existing one-step eligibility check.
+            int maxSteps = state.difficulty().hasCards() ? 3 : 1;
+            for (int steps = 1; steps <= maxSteps; steps++) {
+                Optional<Move> possibleMove = SurpriseMovement.backward(state, candidate.id(), steps);
+                if (possibleMove.isPresent()) {
+                    // Offer each eligible opponent piece only once.
+                    options.add(possibleMove.get());
+                    break;
+                }
+            }
         }
-
         if (options.isEmpty()) {
-            state.log(
-                    "ההפתעה בוטלה: אין כלי יריב שניתן להזיז.");
-
+            state.log("ההפתעה בוטלה: אין כלי יריב שניתן להזיז.");
             return;
         }
-
         state.setLegalMoves(options);
-
-        state.setPhase(
-                GameState.Phase.WAITING_FOR_SURPRISE_CHOICE);
-
-        state.setFeedbackMessage(
-                landingOwner.name() + ": בחר כלי יריב מסומן להזזה לאחור.");
+        state.setPhase(GameState.Phase.WAITING_FOR_SURPRISE_CHOICE);
+        state.setFeedbackMessage(landingOwner.name() + ": בחר כלי יריב מסומן להזזה לאחור.");
     }
 
     /** Publish movement events before the following surprise notification. */
