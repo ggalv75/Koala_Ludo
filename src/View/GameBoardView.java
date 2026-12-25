@@ -20,6 +20,7 @@ public final class GameBoardView extends JPanel implements GameListener {
     private final JLabel clock = Theme.label("00:00:00",24,true);
     private final JLabel level = Theme.label("",14,false);
     private final JLabel turn = Theme.label("",18,true);
+    private final JLabel snakeImmunity = Theme.label("חסינות מנחשים פעילה עד סוף התור",13,true);
     private final DieFace die = new DieFace();
     /** Boost / UltraBoost die, shown only when the throw has one (FR-15, FR-21). */
     private final DieFace multiplierDie = new DieFace();
@@ -271,6 +272,14 @@ public final class GameBoardView extends JPanel implements GameListener {
         turn.setHorizontalAlignment(SwingConstants.RIGHT);
         turn.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         info.add(turn,BorderLayout.CENTER);
+        snakeImmunity.setName("snake-immunity");
+        snakeImmunity.setHorizontalAlignment(SwingConstants.CENTER);
+        snakeImmunity.setOpaque(true);
+        snakeImmunity.setBackground(Theme.SAFE_SOFT);
+        snakeImmunity.setForeground(Theme.KOALA_PRIMARY_DARK);
+        snakeImmunity.setBorder(BorderFactory.createEmptyBorder(3,4,3,4));
+        snakeImmunity.setVisible(false);
+        info.add(snakeImmunity,BorderLayout.SOUTH);
         side.add(fullWidth(info,125));
         side.add(Box.createVerticalStrut(10));
         JPanel dice = roundedPanel(new BorderLayout(0,8),new Color(255,254,250),Theme.KOALA_BORDER);
@@ -430,6 +439,7 @@ public final class GameBoardView extends JPanel implements GameListener {
         Player current = state.currentPlayer();
         turn.setText("התור של " + current.name());
         turn.setIcon(KoalaPiecePainter.icon(current.color(),24));
+        snakeImmunity.setVisible(state.snakeImmunityActive());
         DiceRoll latest = state.latestRoll();
         die.setValue(latest == null ? 0 : latest.value());
         updateMultiplierDie(state,latest);

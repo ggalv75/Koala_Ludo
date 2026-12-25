@@ -71,6 +71,10 @@ public final class GameState {
     public boolean losesNextTurn(Player player) { return turnState.losesNextTurn(player.index()); }
     /** Extreme: whether the current player rolls the step die only in this turn. */
     public boolean diceLocked() { return cardTurn.diceLocked(); }
+    /** Extreme: snake immunity belongs to the current player for this full turn only. */
+    public boolean snakeImmunityActive() {
+        return phase != Phase.GAME_OVER && cardTurn.snakeImmunityActive();
+    }
     /** Extreme: whether a shop card can be bought now, and which kind. */
     public CardWindow cardWindow() { return CardTurnRules.windowOf(this); }
     /** Extreme: whether the piece wears a shield and cannot be captured. */

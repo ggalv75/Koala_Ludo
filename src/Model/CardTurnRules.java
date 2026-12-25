@@ -4,8 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * When a shop card may be bought in a turn, and the two cards that change the dice: the conditional
- * reroll and the dice lock (Extreme level only).
+ * Purchase windows and activation of turn-based card effects (Extreme level only).
  *
  * <p>The card shop is responsible for prices and coins. To sell a card it checks the balance, calls
  * the method of the card, and only if that returns true it charges the player and calls
@@ -40,6 +39,14 @@ final class CardTurnRules {
         if (windowOf(state) != CardWindow.BEFORE_FIRST_THROW || state.cardTurn().rerollArmed()) return false;
         state.cardTurn().armReroll();
         state.log(state.currentPlayer().name() + ": גלגול חוזר מותנה מוכן להטלה הראשונה");
+        return true;
+    }
+
+    /** Protect the current player's pieces from snakes until the next full turn begins. */
+    static boolean activateSnakeImmunity(GameState state) {
+        if (windowOf(state) != CardWindow.BEFORE_FIRST_THROW || state.snakeImmunityActive()) return false;
+        state.cardTurn().activateSnakeImmunity();
+        state.log(state.currentPlayer().name() + ": חסינות מנחשים עד סוף התור");
         return true;
     }
 

@@ -16,6 +16,7 @@ final class CardTurnState {
     private boolean throwMade;
     private boolean rerollArmed;
     private boolean diceLocked;
+    private boolean snakeImmunityActive;
     private final Set<Integer> playersWithWaitingLock = new HashSet<>();
     private final Set<Integer> shieldedPieces = new HashSet<>();
     private final Set<Integer> playersOwingQuestion = new HashSet<>();
@@ -41,6 +42,10 @@ final class CardTurnState {
         rerollArmed = false;
         return armed;
     }
+
+    /** Snake immunity covers every landing by the active player's pieces this turn. */
+    boolean snakeImmunityActive() { return snakeImmunityActive; }
+    void activateSnakeImmunity() { snakeImmunityActive = true; }
 
     /** The current player rolls the step die only, in every throw of this turn. */
     boolean diceLocked() { return diceLocked; }
@@ -78,6 +83,7 @@ final class CardTurnState {
         cardBought = false;
         throwMade = false;
         rerollArmed = false;
+        snakeImmunityActive = false;
         diceLocked = playersWithWaitingLock.remove(playerIndex);
     }
 }
