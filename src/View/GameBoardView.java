@@ -875,7 +875,15 @@ public final class GameBoardView extends JPanel implements GameListener {
         Set<ExtremeCard> activeCards = cardsOn.apply(player);
 
         if (!activeCards.isEmpty()) {
-            JLabel effects = Theme.label("קלפים פעילים: " + activeCards.size(), 11, false);
+            String shield = activeCards.contains(ExtremeCard.SHIELD)
+                    ? displayedState.piecesOf(player).stream().filter(displayedState::isShielded)
+                            .map(piece -> "אפוד לכלי " + piece.number()).findFirst().orElse("")
+                    : "";
+            String summary = "קלפים פעילים: " + activeCards.size();
+            if (!shield.isEmpty()) {
+                summary = shield + (activeCards.size() > 1 ? " (+" + (activeCards.size() - 1) + ")" : "");
+            }
+            JLabel effects = Theme.label(summary, 11, false);
 
             effects.setName("active-cards-" + player.index());
             effects.setForeground(Theme.KOALA_PRIMARY_DARK);
@@ -885,6 +893,7 @@ public final class GameBoardView extends JPanel implements GameListener {
                     .sorted()
                     .collect(java.util.stream.Collectors.joining(", "));
 
+            if (!shield.isEmpty()) description += " · " + shield + " עד תחילת התור הבא";
             effects.setToolTipText(description);
 
             panel.add(effects, BorderLayout.WEST);

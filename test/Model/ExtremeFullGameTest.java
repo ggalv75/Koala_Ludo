@@ -59,7 +59,7 @@ class ExtremeFullGameTest {
         assertTrue(cards.lockedThrows > 0, "The games really used the dice lock");
         assertTrue(cards.exactMoves > 0, "The games really used the exact move");
         assertEquals(EnumSet.of(ExtremeCard.DICE_LOCK, ExtremeCard.DOUBLE_REWARD, ExtremeCard.BASE_EXIT,
-                ExtremeCard.CONDITIONAL_REROLL, ExtremeCard.SNAKE_IMMUNITY), cards.bought);
+                ExtremeCard.CONDITIONAL_REROLL, ExtremeCard.SNAKE_IMMUNITY, ExtremeCard.SHIELD), cards.bought);
     }
 
     /** Plays random legal actions until the game ends. */
@@ -95,7 +95,7 @@ class ExtremeFullGameTest {
     private static void buyRandomCard(GameEngine engine, Random random, CardCounter cards) {
         GameState state = engine.state();
         switch (random.nextInt(8)) {
-            case 0, 1 -> {
+            case 0, 1, 2 -> {
                 ExtremeCardShop.Snapshot shop = engine.cardShop();
                 List<ExtremeCardShop.Offer> offers = shop.offers().stream()
                         .filter(ExtremeCardShop.Offer::available).toList();
@@ -106,13 +106,6 @@ class ExtremeFullGameTest {
                         shop.turnId(), shop.playerIndex(), offer.card(), target.id())).successful());
                 assertEquals(shop.balance() - offer.card().price(), engine.cardShop().balance());
                 cards.bought.add(offer.card());
-            }
-            case 2 -> {
-                List<Piece> onTrack = state.piecesOf(state.currentPlayer()).stream()
-                        .filter(piece -> !piece.isInCastle() && piece.step() < state.board().homePathStart()).toList();
-                if (onTrack.isEmpty()) return;
-                state.cardTurn().addShield(onTrack.get(random.nextInt(onTrack.size())).id());
-                CardTurnRules.recordCardBought(state);
             }
             case 3 -> {
                 Player rival = state.players().get(random.nextInt(state.players().size()));

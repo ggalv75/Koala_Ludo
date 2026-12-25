@@ -67,6 +67,7 @@ public final class InteractionRules {
      * passed. Asked before the movement, so {@code piece} still stands on its old step.
      */
     static boolean shieldForbidsLanding(GameState state, Piece piece, int step) {
+        if (!state.difficulty().hasCards()) return false;
         return opponentToCapture(state, piece.ownerIndex(), state.board().positionOf(piece.color(), step))
                 .filter(state::isShielded).isPresent();
     }

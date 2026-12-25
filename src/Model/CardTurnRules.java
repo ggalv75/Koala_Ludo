@@ -42,6 +42,32 @@ final class CardTurnRules {
         return true;
     }
 
+    /**
+     * Extreme shield (team rules, pp. 3 and 5). A piece on the shared track can carry
+     * the shield even if its current square is safe: the piece may move this turn.
+     * The castle, private home path and finish are never purchase targets.
+     */
+    static List<Piece> shieldTargets(GameState state) {
+        if (windowOf(state) != CardWindow.BEFORE_FIRST_THROW || state.currentPlayer().isFinished()) {
+            return List.of();
+        }
+        return state.piecesOf(state.currentPlayer()).stream()
+                .filter(piece -> !piece.isInCastle() && piece.step() < state.board().homePathStart())
+                .filter(piece -> !state.isShielded(piece))
+                .toList();
+    }
+
+    /** Recheck ownership, location, timing and uniqueness before attaching protection to the piece. */
+    static boolean activateShield(GameState state, int pieceId) {
+        Optional<Piece> target = shieldTargets(state).stream()
+                .filter(piece -> piece.id() == pieceId).findFirst();
+        if (target.isEmpty()) return false;
+        state.cardTurn().addShield(pieceId);
+        state.log(state.currentPlayer().name() + ": אפוד הגנה לכלי " + target.get().number()
+                + " עד תחילת התור הבא");
+        return true;
+    }
+
     /** Protect the current player's pieces from snakes until the next full turn begins. */
     static boolean activateSnakeImmunity(GameState state) {
         if (windowOf(state) != CardWindow.BEFORE_FIRST_THROW || state.snakeImmunityActive()) return false;
@@ -99,6 +125,7 @@ final class CardTurnRules {
      * whether the player loses it: a shield ends also when the turn is lost.
      */
     static void turnReached(GameState state, Player player) {
+        if (!state.difficulty().hasCards()) return;
         for (Piece piece : state.piecesOf(player)) {
             if (state.cardTurn().removeShield(piece.id())) state.log(player.name() + ": אפוד ההגנה פג");
         }

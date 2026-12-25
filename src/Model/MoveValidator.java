@@ -75,6 +75,27 @@ public final class MoveValidator {
         return furthestReachable(state, piece, target) == target
                 && !InteractionRules.shieldForbidsLanding(state, piece, target);
     }
+    
+    /**
+     * Finds the furthest legal landing for forced backward movement.
+     * In Extreme, a shield prevents landing but does not block passage.
+     * If the reachable destination is shielded, shorten the movement
+     * until a legal landing is found.
+     */
+    static int furthestLegalBackwardLanding(GameState state, Piece piece, int target) {
+
+        int reachable = furthestReachable(state, piece, target);
+
+        if (!state.difficulty().hasCards()) {
+            return reachable;
+        }
+
+        while (reachable < piece.step() && InteractionRules.shieldForbidsLanding(state, piece, reachable)) {
+            reachable++;
+        }
+
+        return reachable;
+    }
 
     /** Walks square by square towards the target and stops before the first opponent Double Block (FR-31). */
     static int furthestReachable(GameState state, Piece piece, int target) {

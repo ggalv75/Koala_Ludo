@@ -277,6 +277,9 @@ public final class ExtremeCardShop {
         CardEffect effect = effects.get(card);
         if (effect == null) return new Offer(card, false, "הקלף טרם חובר למנוע.", List.of());
         List<Target> targets = List.copyOf(effect.targets(state));
+        if (targets.isEmpty() && card == ExtremeCard.SHIELD) {
+            return new Offer(card, false, "דרוש כלי שלך במסלול המשותף ללא אפוד.", List.of());
+        }
         if (targets.isEmpty()) return new Offer(card, false, "אין מטרה חוקית לקלף.", List.of());
         return new Offer(card, true, "", targets);
     }

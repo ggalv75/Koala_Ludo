@@ -49,8 +49,8 @@ public final class ExtremeCardShopDialog {
         return switch (card) {
             case EXACT_MOVE -> new CardCopy("הוספת צעד אחד או שניים למהלך חוקי של כלי נבחר.",
                     "מיידי · אחרי ההטלה, לפני בחירת כלי");
-            case SHIELD -> new CardCopy("מגן על כלי שלך מפני אכילה של יריב.",
-                    "עד תחילת התור הבא שלך");
+            case SHIELD -> new CardCopy("מגן על כלי אחד מאכילה בלבד. יריבים יכולים לעבור מעליו.",
+                    "עד תחילת התור הבא שלך, גם אם ידולג");
             case DICE_LOCK -> new CardCopy("יריב נבחר מטיל קוביית צעדים בלבד בתורו הבא שבו הוא מטיל.",
                     "כל ההטלות בתור היעד");
             case DOUBLE_REWARD -> new CardCopy("בשאלה הראשונה תשובה נכונה מזכה בכפל מטבעות. טעות מסיימת את האפקט.",

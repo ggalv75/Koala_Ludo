@@ -57,7 +57,8 @@ class ShieldTest {
         shieldAt(surprise, 19);
         surprise.rollDice();
         surprise.movePiece(0);
-        assertEquals(22, surprise.state().piece(0).step());
+        // Extreme: forced backward movement stops at the furthest legal landing before the shield.
+        assertEquals(20, surprise.state().piece(0).step());
         assertEquals(DOR, surprise.state().currentPlayerIndex());
 
         QuestionRepository questions = QuestionRepository.fromResources();
