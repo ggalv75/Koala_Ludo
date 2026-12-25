@@ -6,13 +6,13 @@ import java.util.Objects;
 
 /**
  * Selects a Strategy for a drawn surprise.
- * The six concrete strategies are nested classes in this file.
+ * The concrete strategies are nested classes in this file.
  */
 public final class SurpriseStrategies {
 
     private final Map<SurpriseType, SurpriseStrategy> strategies;
 
-    /** The standard family of six surprise strategies. */
+    /** The standard family: six course surprises and the three coin surprises of Extreme. */
     public SurpriseStrategies() {
         this(Map.of(
                 SurpriseType.DIRECT_FINISH,
@@ -31,7 +31,16 @@ public final class SurpriseStrategies {
                 new LoseNextTurnStrategy(),
 
                 SurpriseType.ULTRA_BOOST_ROLL,
-                new UltraBoostRollStrategy()));
+                new UltraBoostRollStrategy(),
+
+                SurpriseType.WIN_50_COINS,
+                new CoinStrategy(ExtremeRewardRules.SURPRISE_LARGE_REWARD),
+
+                SurpriseType.WIN_30_COINS,
+                new CoinStrategy(ExtremeRewardRules.SURPRISE_SMALL_REWARD),
+
+                SurpriseType.LOSE_30_COINS,
+                new CoinStrategy(-ExtremeRewardRules.SURPRISE_PENALTY)));
     }
 
     /** Inject alternative policies without changing the engine's control flow. */
@@ -143,6 +152,18 @@ public final class SurpriseStrategies {
             TurnManager.grantSpecialRoll(state, owner);
 
             return SurpriseResolution.none();
+        }
+    }
+
+    /** Extreme: the engine passes the coins to the shop, which is the only one that changes a balance. */
+    static final class CoinStrategy implements SurpriseStrategy {
+        private final int coins;
+
+        CoinStrategy(int coins) { this.coins = coins; }
+
+        @Override
+        public SurpriseResolution apply(GameState state, int pieceId) {
+            return SurpriseResolution.coins(coins);
         }
     }
 }

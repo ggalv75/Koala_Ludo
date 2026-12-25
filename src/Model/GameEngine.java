@@ -33,6 +33,9 @@ public final class GameEngine {
     /** Strategy: effect policies are separate from movement and turn sequencing. */
     private final SurpriseStrategies surpriseStrategies;
 
+    /** Extreme: coins, cards and rewards. At the other levels it offers and pays nothing. */
+    private final ExtremeCardShop shop;
+
     private final List<Runnable> pendingNotifications =
             new ArrayList<>();
 
@@ -134,6 +137,10 @@ public final class GameEngine {
 
         this.surpriseThrow =
                 new SurpriseUltraBoostThrow(dice);
+
+        this.shop = new ExtremeCardShop(
+                new ExtremeEconomy(players.size()), this::commitBaseExit);
+        ExtremeCardEffects.registerAll(shop);
 
         this.gameClock = new GameClock(
                 Objects.requireNonNull(clock, "clock"));
@@ -325,6 +332,40 @@ public final class GameEngine {
         return true;
     }
 
+    /** Extreme: the coins of the current player and the cards that can be bought now. */
+    public ExtremeCardShop.Snapshot cardShop() {
+        return shop.snapshot(state);
+    }
+
+    /** Extreme: the coins of any player, for the players list on the board. */
+    public int coinsOf(Player player) {
+        return shop.balanceOf(player.index());
+    }
+
+    /** Extreme: the cards that affect the player now or wait for the player's turn, for the board marks. */
+    public Set<ExtremeCard> cardsOn(Player player) {
+        return ExtremeCardEffects.activeOn(state, shop, player);
+    }
+
+    /** Extreme: buy a card and publish what changed. A rejected purchase changes nothing. */
+    public ExtremeCardShop.PurchaseResult buyCard(ExtremeCardShop.PurchaseRequest request) {
+        ExtremeCardShop.PurchaseResult result = shop.purchase(state, request);
+        if (result.successful()) flushNotifications();
+        return result;
+    }
+
+    /**
+     * Extreme, the base exit card: put the piece on its start square. It is not a landing, so no event
+     * follows it. The movement is published by {@link #buyCard}, after the card was paid for.
+     */
+    private boolean commitBaseExit(GameState game, Move release) {
+        if (!ExtremeBaseExit.prepare(game, release.pieceId()).equals(Optional.of(release))) return false;
+        MovementOutcome outcome = commitMovement(release);
+        pendingNotifications.add(() -> publishMovement(release, outcome));
+        state.log(state.currentPlayer().name() + ": כלי יצא מהטירה בעזרת קלף");
+        return true;
+    }
+
     /** Accept only an opponent move offered by the pending surprise. */
     public boolean selectSurpriseOpponentPiece(int pieceId) {
         if (state.phase()
@@ -457,6 +498,10 @@ public final class GameEngine {
             nextMove = resolution.movement()
                     .orElse(null);
 
+            if (resolution.coins() != 0) {
+                shop.applySurpriseCoins(state, landingOwner.index(), resolution.coins());
+            }
+
             if (resolution.requiresOpponentSelection()) {
                 offerOpponentMoves(landingOwner);
             }
@@ -542,6 +587,7 @@ public final class GameEngine {
         }
         int pieceId = state.questionPieceId().orElseThrow();
         state.recordQuestionAnswer(answer);
+        shop.resolveAnswer(state, state.piece(pieceId).ownerIndex(), answer.level(), answer.correct());
         state.setFeedbackMessage(answer.correct() ? "תשובה נכונה!" : "תשובה שגויה.");
         state.log(answer.correct() ? "תשובה נכונה!" : "תשובה שגויה.");
         for (GameListener listener : List.copyOf(listeners)) listener.onQuestionAnswered(answer, pieceId);
@@ -705,6 +751,7 @@ public final class GameEngine {
                     victim.id(), to);
 
             victim.returnToCastle();
+            shop.rewardCapture(state, owner.index());
 
             state.log(
                     owner.name() + " אכל כלי של "
@@ -740,6 +787,7 @@ public final class GameEngine {
                         changesToBlocks(before));
 
         if (state.isFinished(piece)) {
+            shop.rewardFinish(state, piece.id());
             state.log(
                     owner.name() + " הכניס כלי לבית הסיום!");
         }

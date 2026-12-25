@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
@@ -56,6 +58,8 @@ class ExtremeFullGameTest {
         assertTrue(jumps > 0, "The games really used snakes and ladders");
         assertTrue(cards.lockedThrows > 0, "The games really used the dice lock");
         assertTrue(cards.exactMoves > 0, "The games really used the exact move");
+        assertEquals(EnumSet.of(ExtremeCard.DICE_LOCK, ExtremeCard.DOUBLE_REWARD, ExtremeCard.BASE_EXIT,
+                ExtremeCard.CONDITIONAL_REROLL, ExtremeCard.SNAKE_IMMUNITY), cards.bought);
     }
 
     /** Plays random legal actions until the game ends. */
@@ -64,7 +68,7 @@ class ExtremeFullGameTest {
         for (int action = 0; action < MAX_ACTIONS && state.phase() != GameState.Phase.GAME_OVER; action++) {
             switch (state.phase()) {
                 case WAITING_FOR_ROLL -> {
-                    if (state.cardWindow() == CardWindow.BEFORE_FIRST_THROW) buyRandomCard(state, random);
+                    if (state.cardWindow() == CardWindow.BEFORE_FIRST_THROW) buyRandomCard(engine, random, cards);
                     boolean locked = state.diceLocked();
                     engine.rollDice();
                     if (locked) {
@@ -83,29 +87,41 @@ class ExtremeFullGameTest {
             for (Piece piece : state.pieces()) {
                 assertTrue(piece.step() >= Piece.IN_CASTLE && piece.step() <= state.board().finishStep());
             }
+            for (Player player : state.players()) assertTrue(engine.coinsOf(player) >= 0);
         }
     }
 
-    private static void buyRandomCard(GameState state, Random random) {
-        boolean bought = switch (random.nextInt(7)) {
-            case 0 -> CardTurnRules.armConditionalReroll(state);
-            case 1 -> CardTurnRules.lockDice(state, state.players().get(random.nextInt(state.players().size())));
+    /** Every second turn: a card that the shop offers, or an effect whose card is not in the shop yet. */
+    private static void buyRandomCard(GameEngine engine, Random random, CardCounter cards) {
+        GameState state = engine.state();
+        switch (random.nextInt(8)) {
+            case 0, 1 -> {
+                ExtremeCardShop.Snapshot shop = engine.cardShop();
+                List<ExtremeCardShop.Offer> offers = shop.offers().stream()
+                        .filter(ExtremeCardShop.Offer::available).toList();
+                if (offers.isEmpty()) return;
+                ExtremeCardShop.Offer offer = offers.get(random.nextInt(offers.size()));
+                ExtremeCardShop.Target target = offer.targets().get(random.nextInt(offer.targets().size()));
+                assertTrue(engine.buyCard(new ExtremeCardShop.PurchaseRequest(
+                        shop.turnId(), shop.playerIndex(), offer.card(), target.id())).successful());
+                assertEquals(shop.balance() - offer.card().price(), engine.cardShop().balance());
+                cards.bought.add(offer.card());
+            }
             case 2 -> {
                 List<Piece> onTrack = state.piecesOf(state.currentPlayer()).stream()
                         .filter(piece -> !piece.isInCastle() && piece.step() < state.board().homePathStart()).toList();
-                if (onTrack.isEmpty()) yield false;
+                if (onTrack.isEmpty()) return;
                 state.cardTurn().addShield(onTrack.get(random.nextInt(onTrack.size())).id());
-                yield true;
+                CardTurnRules.recordCardBought(state);
             }
             case 3 -> {
                 Player rival = state.players().get(random.nextInt(state.players().size()));
-                if (rival == state.currentPlayer() || rival.isFinished()) yield false;
+                if (rival == state.currentPlayer() || rival.isFinished()) return;
                 state.cardTurn().addOwedQuestion(rival.index());
-                yield true;
+                CardTurnRules.recordCardBought(state);
             }
-            default -> false;
-        };
-        if (bought) CardTurnRules.recordCardBought(state);
+            default -> { }
+        }
     }
 
     /** Tries the card on a random piece in every fourth move. */
@@ -121,6 +137,7 @@ class ExtremeFullGameTest {
     private static final class CardCounter {
         private int lockedThrows;
         private int exactMoves;
+        private final Set<ExtremeCard> bought = EnumSet.noneOf(ExtremeCard.class);
     }
 
     /** Counts the movements that started on a jump's entry and ended on its target. */
