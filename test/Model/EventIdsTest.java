@@ -70,14 +70,16 @@ class EventIdsTest {
                 balances.add(economy.balanceOf(GAL));
             }
         });
-        state.piece(0).moveTo(14);
+        state.piece(0).moveTo(13);
         ExtremeTestSupport.put(engine, 1, 0, ladderStart);
         ExtremeTestSupport.put(engine, 2, 0, ladderEnd);
         ExtremeTestSupport.put(engine, 3, 0, red(31));
 
         engine.rollDice();                          // 6 x (2 - 1)
+        assertTrue(CardTurnRules.extendMove(state, 0, 1));
         assertTrue(economy.tryPurchase(GAL, ExtremeCard.EXACT_MOVE, state.eventIds().purchase()));
-        assertTrue(engine.movePiece(0));            // 20, ladder to 28
+        CardTurnRules.recordCardBought(state);
+        assertTrue(engine.movePiece(0));            // 13 + 6 + 1 = 20, ladder to 28
         engine.rollDice();                          // 3 x (2 - 1)
         assertTrue(engine.movePiece(0));            // 31
 
