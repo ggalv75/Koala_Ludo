@@ -29,6 +29,10 @@ import java.util.function.BooleanSupplier;
  */
 public class QuestionManagementView extends JPanel {
     private static final long serialVersionUID = 1L;
+    private static final Color MINT = new Color(227, 240, 233);
+    private static final Color GOLD = new Color(235, 193, 91);
+    private static final Color GOLD_INK = new Color(93, 62, 17);
+    private static final Color SOFT_ERROR = new Color(252, 235, 231);
     /** Form data exchanged with the admin-only service; correctIndex is zero-based. */
     public record QuestionDraft(String topic, String text, List<String> options,
                                 QuestionLevel level, int correctIndex) {
@@ -96,15 +100,31 @@ public class QuestionManagementView extends JPanel {
         Objects.requireNonNull(onBack);
         this.confirmDelete = confirmation != null ? confirmation :
                 () -> Dialogs.confirm(this, "מחיקת שאלה", "האם למחוק את השאלה שנבחרה?");
-        setLayout(new BorderLayout(14, 14));
-        setBorder(new EmptyBorder(24, 30, 20, 30));
+        setLayout(new BorderLayout(12, 12));
+        setBorder(new EmptyBorder(18, 24, 16, 24));
         setOpaque(false);
+
         JLabel title = new JLabel("ניהול מאגר שאלות");
-        title.setFont(Theme.font(28, true));
-        title.setForeground(Theme.KOALA_PRIMARY_DARK);
-        JPanel header = transparent(new BorderLayout(14, 10));
+        title.setFont(Theme.font(25, true));
+        title.setForeground(Color.WHITE);
+        title.setIcon(new ActionIcon("מאגר", Color.WHITE));
+        title.setIconTextGap(11);
+        title.setHorizontalTextPosition(SwingConstants.LEFT);
+        JPanel header = new JPanel(new BorderLayout(14, 8)) {
+            @Override protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setPaint(new GradientPaint(0, 0, Theme.KOALA_PRIMARY_DARK,
+                        getWidth(), getHeight(), new Color(42, 117, 95)));
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        header.setOpaque(false);
+        header.setBorder(new EmptyBorder(14, 17, 14, 17));
         header.add(title, BorderLayout.LINE_START);
-        JPanel toolbar = transparent(new FlowLayout(FlowLayout.LEADING, 9, 0));
+        JPanel toolbar = transparent(new FlowLayout(FlowLayout.LEADING, 7, 0));
         for (JButton b : new JButton[]{add, edit, delete, refresh, back}) toolbar.add(b);
         header.add(toolbar, BorderLayout.LINE_END);
         add(header, BorderLayout.NORTH);
@@ -119,13 +139,27 @@ public class QuestionManagementView extends JPanel {
         styleScrollPane(listPane, 34);
         JPanel listCard = new ManagementCard(new BorderLayout());
         listCard.add(listPane, BorderLayout.CENTER);
-        listCard.setPreferredSize(new Dimension(700, 240));
-        listCard.setMinimumSize(new Dimension(0, 105));
+        listCard.setPreferredSize(new Dimension(700, 265));
+        listCard.setMinimumSize(new Dimension(0, 112));
 
         JPanel editor = buildEditor();
-        editor.setPreferredSize(new Dimension(700, 500));
+        editor.setPreferredSize(new Dimension(700, 418));
         editor.setMinimumSize(new Dimension(0, 155));
-        JSplitPane content = new JSplitPane(JSplitPane.VERTICAL_SPLIT, listCard, editor);
+        JSplitPane content = new JSplitPane(JSplitPane.VERTICAL_SPLIT, listCard, editor) {
+            private int lastHeight = -1;
+
+            @Override public void doLayout() {
+                int height = getHeight();
+                if (height > 0 && height != lastHeight) {
+                    lastHeight = height;
+                    // Preserve room for the editor on shorter screens. The divider
+                    // is still draggable and is only adjusted when the screen resizes.
+                    int preferredList = Math.min((int) (height * 0.37), height - 450 - getDividerSize());
+                    setDividerLocation(Math.max(112, preferredList));
+                }
+                super.doLayout();
+            }
+        };
         content.setBorder(null);
         content.setOpaque(false);
         content.setBackground(Theme.KOALA_BORDER);
@@ -146,10 +180,11 @@ public class QuestionManagementView extends JPanel {
         content.setBorder(null);
         content.setDividerSize(10);
         content.setContinuousLayout(true);
-        content.setResizeWeight(0.32);
+        content.setResizeWeight(0.28);
         add(content, BorderLayout.CENTER);
         status.setFont(Theme.font(14, true));
-        status.setBorder(new EmptyBorder(1, 4, 1, 4));
+        status.setOpaque(true);
+        status.setBorder(new EmptyBorder(6, 10, 6, 10));
         add(status, BorderLayout.SOUTH);
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 
@@ -177,18 +212,18 @@ public class QuestionManagementView extends JPanel {
 
     private void styleTable() {
         table.setFont(Theme.font(14, false));
-        table.setRowHeight(34);
+        table.setRowHeight(36);
         table.setFillsViewportHeight(true);
         table.setBackground(Color.WHITE);
         table.setForeground(Theme.KOALA_TEXT);
-        table.setSelectionBackground(Theme.KOALA_PRIMARY);
-        table.setSelectionForeground(Color.WHITE);
+        table.setSelectionBackground(new Color(210, 235, 222));
+        table.setSelectionForeground(Theme.KOALA_PRIMARY_DARK);
         table.setGridColor(Theme.KOALA_BORDER);
         table.setShowVerticalLines(false);
         table.setShowHorizontalLines(true);
         table.setIntercellSpacing(new Dimension(0, 1));
         table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setPreferredSize(new Dimension(0, 39));
+        table.getTableHeader().setPreferredSize(new Dimension(0, 40));
 
         javax.swing.table.DefaultTableCellRenderer header =
                 new javax.swing.table.DefaultTableCellRenderer() {
@@ -196,15 +231,15 @@ public class QuestionManagementView extends JPanel {
                             Object value, boolean selected, boolean focus, int row, int col) {
                         super.getTableCellRendererComponent(t, value, false, false, row, col);
                         setFont(Theme.font(14, true));
-                        setForeground(Color.WHITE);
-                        setBackground(Theme.KOALA_PRIMARY_DARK);
+                        setForeground(Theme.KOALA_PRIMARY_DARK);
+                        setBackground(MINT);
                         return this;
                     }
                 };
         header.setHorizontalAlignment(SwingConstants.CENTER);
         header.setFont(Theme.font(14, true));
-        header.setForeground(Color.WHITE);
-        header.setBackground(Theme.KOALA_PRIMARY_DARK);
+        header.setForeground(Theme.KOALA_PRIMARY_DARK);
+        header.setBackground(MINT);
         header.setOpaque(true);
         header.setBorder(new EmptyBorder(5, 9, 5, 9));
         table.getTableHeader().setDefaultRenderer(header);
@@ -224,8 +259,8 @@ public class QuestionManagementView extends JPanel {
                             ? SwingConstants.CENTER : SwingConstants.RIGHT);
                     setBorder(new EmptyBorder(0, 10, 0, 10));
                     setFont(Theme.font(14, col == 3));
-                    setForeground(selected ? Color.WHITE : Theme.KOALA_TEXT);
-                    setBackground(selected ? Theme.KOALA_PRIMARY
+                    setForeground(selected ? Theme.KOALA_PRIMARY_DARK : Theme.KOALA_TEXT);
+                    setBackground(selected ? new Color(210, 235, 222)
                             : row % 2 == 0 ? Color.WHITE : Theme.KOALA_ROW_BACKGROUND);
                     if (!selected && col == 3) {
                         setForeground(switch (String.valueOf(value)) {
@@ -243,11 +278,16 @@ public class QuestionManagementView extends JPanel {
     }
 
     private JPanel buildEditor() {
-        JPanel panel = new ManagementCard(new BorderLayout(8, 9));
-        panel.setBorder(new EmptyBorder(14, 18, 12, 18));
-        editorTitle.setFont(Theme.font(19, true));
+        JPanel panel = new ManagementCard(new BorderLayout(8, 7));
+        panel.setBorder(new EmptyBorder(11, 17, 10, 17));
+        editorTitle.setFont(Theme.font(20, true));
         editorTitle.setForeground(Theme.KOALA_PRIMARY_DARK);
-        panel.add(editorTitle, BorderLayout.NORTH);
+        JPanel editorHeader = transparent(new BorderLayout());
+        editorHeader.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.KOALA_BORDER),
+                new EmptyBorder(0, 2, 8, 2)));
+        editorHeader.add(editorTitle, BorderLayout.CENTER);
+        panel.add(editorHeader, BorderLayout.NORTH);
         JPanel fields = new EditorFields();
         question.setLineWrap(true);
         question.setWrapStyleWord(true);
@@ -258,31 +298,32 @@ public class QuestionManagementView extends JPanel {
 
         styleTextField(topic);
         styleTextComponent(question);
-        question.setRows(5);
+        question.setRows(2);
         trackTextDirection(question);
         question.setMargin(new Insets(5, 9, 5, 9));
         JScrollPane questionPane = new JScrollPane(question);
         questionPane.setBorder(BorderFactory.createLineBorder(Theme.KOALA_BORDER));
         questionPane.getViewport().setBackground(Color.WHITE);
-        questionPane.setPreferredSize(new Dimension(300, 130));
-        questionPane.setMinimumSize(new Dimension(0, 130));
+        questionPane.setPreferredSize(new Dimension(300, 65));
+        questionPane.setMinimumSize(new Dimension(0, 65));
         questionPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         styleScrollPane(questionPane, 18);
-        formRow(fields, 0, "נושא", topic);
-        formRow(fields, 1, "נוסח השאלה", questionPane);
+        styleCombo(level);
+        styleCombo(correct);
+
+        // Use a two-column editor, preserving the original form fields and validation.
+        // The question itself receives the full width, while answers stay readable side by side.
+        formField(fields, 0, 0, 1, "נושא", topic);
+        formField(fields, 0, 1, 1, "רמת קושי", level);
+        formField(fields, 1, 0, 2, "נוסח השאלה", questionPane);
         for (int i = 0; i < options.length; i++) {
             options[i].setName("option" + i);
             styleTextField(options[i]);
-            formRow(fields, i + 2, "תשובה " + (i + 1), options[i]);
+            formField(fields, 2 + i / 2, i % 2, 1, "תשובה " + (i + 1), options[i]);
         }
-
-        styleCombo(level);
-        styleCombo(correct);
-        formRow(fields, 6, "רמת קושי", level);
-        formRow(fields, 7, "תשובה נכונה", correct);
         // Extra space goes below the controls, not between them.
         GridBagConstraints filler = new GridBagConstraints();
-        filler.gridy = 8;
+        filler.gridy = 4;
         filler.weighty = 1;
         filler.gridwidth = 2;
         filler.fill = GridBagConstraints.VERTICAL;
@@ -298,26 +339,47 @@ public class QuestionManagementView extends JPanel {
         JPanel actions = transparent(new FlowLayout(FlowLayout.LEADING, 9, 0));
         actions.add(save);
         actions.add(cancel);
-        panel.add(actions, BorderLayout.SOUTH);
+
+        // Keep the choice of the correct answer visible even while the editor scrolls.
+        JLabel correctCaption = new JLabel("תשובה נכונה");
+        correctCaption.setFont(Theme.font(14, true));
+        correctCaption.setForeground(Theme.KOALA_PRIMARY_DARK);
+        correctCaption.setLabelFor(correct);
+        correct.setPreferredSize(new Dimension(148, 32));
+        JPanel correctChoice = transparent(new FlowLayout(FlowLayout.LEADING, 8, 0));
+        correctChoice.add(correctCaption);
+        correctChoice.add(correct);
+
+        JPanel editorFooter = transparent(new BorderLayout(10, 0));
+        editorFooter.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.KOALA_BORDER),
+                new EmptyBorder(7, 0, 0, 0)));
+        editorFooter.add(actions, BorderLayout.LINE_START);
+        editorFooter.add(correctChoice, BorderLayout.LINE_END);
+        panel.add(editorFooter, BorderLayout.SOUTH);
         return panel;
     }
 
-    private static void formRow(JPanel panel, int row, String label, JComponent field) {
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridy = row;
-        c.gridx = 0;
-        c.insets = new Insets(2, 5, 2, 10);
-        c.anchor = GridBagConstraints.LINE_START;
-        JLabel caption = new JLabel(label);
-        caption.setFont(Theme.font(14, true));
+    private static void formField(JPanel panel, int row, int column, int span,
+                                  String label, JComponent field) {
+        JPanel group = transparent(new BorderLayout(0, 2));
+        JLabel caption = new JLabel(label, SwingConstants.RIGHT);
+        caption.setFont(Theme.font(13, true));
         caption.setForeground(Theme.KOALA_TEXT);
         caption.setLabelFor(field instanceof JScrollPane pane
                 ? pane.getViewport().getView() : field);
-        panel.add(caption, c);
-        c.gridx = 1;
-        c.weightx = 1;
+        group.add(caption, BorderLayout.NORTH);
+        group.add(field, BorderLayout.CENTER);
+
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridy = row;
+        c.gridx = column;
+        c.gridwidth = span;
+        c.weightx = span;
+        c.insets = new Insets(2, 5, 2, 5);
+        c.anchor = GridBagConstraints.NORTH;
         c.fill = GridBagConstraints.HORIZONTAL;
-        panel.add(field, c);
+        panel.add(group, c);
     }
 
     private static void styleTextComponent(javax.swing.text.JTextComponent field) {
@@ -338,7 +400,7 @@ public class QuestionManagementView extends JPanel {
         trackTextDirection(field);
         field.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.KOALA_BORDER),
-                new EmptyBorder(4, 9, 4, 9)));
+                new EmptyBorder(5, 10, 5, 10)));
     }
 
     private static JTextField detailField() {
@@ -435,7 +497,7 @@ public class QuestionManagementView extends JPanel {
     private static void styleScrollPane(JScrollPane pane, int unitIncrement) {
         JScrollBar bar = pane.getVerticalScrollBar();
         bar.setUI(new ManagementScrollBarUI());
-        bar.setPreferredSize(new Dimension(13, 0));
+        bar.setPreferredSize(new Dimension(12, 0));
         bar.setUnitIncrement(unitIncrement);
         pane.setWheelScrollingEnabled(true);
     }
@@ -504,6 +566,7 @@ public class QuestionManagementView extends JPanel {
         combo.setForeground(Theme.KOALA_TEXT);
         combo.setBackground(Color.WHITE);
         combo.setBorder(BorderFactory.createLineBorder(Theme.KOALA_BORDER));
+        combo.setPreferredSize(new Dimension(120, 31));
         combo.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list, Object value,
                     int index, boolean selected, boolean focus) {
@@ -543,10 +606,12 @@ public class QuestionManagementView extends JPanel {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new Color(36, 101, 78, 14));
+            g.fillRoundRect(1, 3, getWidth() - 2, getHeight() - 3, 19, 19);
             g.setColor(Color.WHITE);
-            g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
+            g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 3, 19, 19);
             g.setColor(Theme.KOALA_BORDER);
-            g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 20, 20);
+            g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 3, 19, 19);
             g.dispose();
         }
     }
@@ -569,18 +634,23 @@ public class QuestionManagementView extends JPanel {
 
     private static final class ManagementButton extends JButton {
         private final boolean primary;
+        private final boolean goldAction;
 
         ManagementButton(String text, boolean primary) {
             super(text);
             this.primary = primary;
+            this.goldAction = "הוספה".equals(text);
             setFont(Theme.font(14, true));
-            setForeground(primary ? Color.WHITE : "מחיקה".equals(text)
+            setForeground(goldAction ? GOLD_INK : primary ? Color.WHITE : "מחיקה".equals(text)
                     ? Theme.KOALA_ERROR : Theme.KOALA_PRIMARY_DARK);
+            setIcon(new ActionIcon(text, null));
+            setIconTextGap(5);
+            setHorizontalTextPosition(SwingConstants.LEFT);
             setContentAreaFilled(false);
             setOpaque(false);
             setBorderPainted(false);
             setFocusPainted(false);
-            setBorder(new EmptyBorder(10, 17, 10, 17));
+            setBorder(new EmptyBorder(8, 11, 8, 11));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setRolloverEnabled(true);
         }
@@ -588,21 +658,52 @@ public class QuestionManagementView extends JPanel {
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            boolean active = getModel().isPressed() || getModel().isRollover();
             Color fill = !isEnabled() ? Theme.KOALA_ROW_BACKGROUND
-                    : primary ? (getModel().isPressed() || getModel().isRollover()
-                                ? Theme.KOALA_PRIMARY_DARK : Theme.KOALA_PRIMARY)
-                    : getModel().isPressed() || getModel().isRollover()
-                                ? Theme.KOALA_BACKGROUND : Color.WHITE;
+                    : goldAction ? (active ? new Color(225, 177, 68) : GOLD)
+                    : primary ? (active ? Theme.KOALA_PRIMARY_DARK : Theme.KOALA_PRIMARY)
+                    : active ? MINT : Color.WHITE;
             g.setColor(fill);
             g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
-            g.setColor(primary && isEnabled() ? Theme.KOALA_PRIMARY_DARK : Theme.KOALA_BORDER);
+            g.setColor(goldAction && isEnabled() ? new Color(194, 147, 48)
+                    : primary && isEnabled() ? Theme.KOALA_PRIMARY_DARK : Theme.KOALA_BORDER);
             g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
             if (isFocusOwner() && isEnabled()) {
-                g.setColor(primary ? Color.WHITE : Theme.KOALA_PRIMARY);
+                g.setColor(goldAction ? GOLD_INK : primary ? Color.WHITE : Theme.KOALA_PRIMARY);
                 g.drawRoundRect(3, 3, getWidth() - 7, getHeight() - 7, 10, 10);
             }
             g.dispose();
             super.paintComponent(graphics);
+        }
+    }
+
+    /** Small line icons for existing controls; button captions and actions remain unchanged. */
+    private static final class ActionIcon implements Icon {
+        private final String kind;
+        private final Color fixedColor;
+        ActionIcon(String kind, Color fixedColor) { this.kind = kind; this.fixedColor = fixedColor; }
+        @Override public int getIconWidth() { return "מאגר".equals(kind) ? 27 : 15; }
+        @Override public int getIconHeight() { return getIconWidth(); }
+        @Override public void paintIcon(Component c, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate(x, y);
+            double scale = getIconWidth() / 15.0;
+            g.scale(scale, scale);
+            g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(fixedColor != null ? fixedColor : c.isEnabled() ? c.getForeground() : Theme.KOALA_MUTED);
+            switch (kind) {
+                case "מאגר" -> { g.drawRoundRect(2, 1, 11, 13, 2, 2); g.drawLine(5, 5, 10, 5); g.drawLine(5, 8, 10, 8); g.drawLine(5, 11, 9, 11); }
+                case "הוספה" -> { g.drawLine(7, 2, 7, 13); g.drawLine(2, 7, 13, 7); }
+                case "עריכה" -> { g.drawLine(3, 12, 2, 9); g.drawLine(2, 9, 10, 1); g.drawLine(10, 1, 13, 4); g.drawLine(13, 4, 5, 12); g.drawLine(5, 12, 3, 12); }
+                case "מחיקה" -> { g.drawLine(2, 4, 13, 4); g.drawRoundRect(4, 4, 7, 9, 2, 2); g.drawLine(6, 2, 9, 2); g.drawLine(7, 6, 7, 11); }
+                case "רענון" -> { g.drawArc(2, 2, 10, 10, 30, 285); g.drawLine(12, 2, 12, 6); g.drawLine(12, 6, 8, 6); }
+                case "חזרה" -> { g.drawLine(2, 7, 13, 7); g.drawLine(13, 7, 8, 2); g.drawLine(13, 7, 8, 12); }
+                case "שמירה" -> { g.drawLine(2, 7, 6, 11); g.drawLine(6, 11, 13, 3); }
+                case "ביטול" -> { g.drawLine(3, 3, 12, 12); g.drawLine(12, 3, 3, 12); }
+                default -> { }
+            }
+            g.dispose();
         }
     }
 
@@ -779,6 +880,7 @@ public class QuestionManagementView extends JPanel {
 
     private void message(String text, boolean error) {
         status.setForeground(error ? Theme.KOALA_ERROR : Theme.KOALA_PRIMARY_DARK);
+        status.setBackground(error ? SOFT_ERROR : MINT);
         status.setText(text);
         status.setVisible(true);
     }

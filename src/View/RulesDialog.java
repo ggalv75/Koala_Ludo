@@ -16,13 +16,32 @@ import java.awt.event.WindowEvent;
 public final class RulesDialog {
 	private static final Color ACCENT = Theme.KOALA_PRIMARY;
 	private static final Color ACCENT_HOVER = new Color(47, 130, 99);
-	private static final Color SOFT_ACCENT = new Color(225, 243, 232);
 	private static final Color TEXT = Theme.KOALA_PRIMARY_DARK;
 	private static final Color MUTED = new Color(75, 98, 90);
 	private static final Color BORDER = new Color(205, 225, 212);
 	private static final Color PALE = Theme.KOALA_BACKGROUND;
 	private static final Color CARD_SURFACE = new Color(251, 254, 252);
-	private static final Color FRAME = new Color(43, 52, 48);
+	private static final Color FRAME = new Color(85, 137, 116);
+    private static final Color HEADER_END = new Color(40, 115, 93);
+    private static final Color HEADER_SUBTITLE = new Color(216, 239, 228);
+
+    /** Muted section colors echo the difficulty and card-shop palettes. */
+    private enum SectionStyle {
+        COMMON(new Color(41, 111, 87), new Color(221, 238, 230)),
+        EASY(new Color(58, 119, 78), new Color(226, 241, 226)),
+        MEDIUM(new Color(42, 102, 120), new Color(221, 237, 240)),
+        HARD(new Color(86, 82, 131), new Color(234, 232, 244)),
+        EXTREME(new Color(123, 86, 24), new Color(250, 237, 203)),
+        SHOP(new Color(138, 93, 37), new Color(248, 237, 214));
+
+        private final Color accent;
+        private final Color soft;
+
+        SectionStyle(Color accent, Color soft) {
+            this.accent = accent;
+            this.soft = soft;
+        }
+    }
 
     // Common rules for all three difficulties.
     private static final String[][] RULES = {
@@ -112,6 +131,34 @@ public final class RulesDialog {
         JDialog dialog = new JDialog(owner, "חוקי המשחק", Dialog.ModalityType.APPLICATION_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         dialog.setUndecorated(true);
+        RulesContent content = createRulesContent(dialog::dispose);
+        dialog.setContentPane(content.root());
+
+        // Keyboard shortcut and the original close behavior.
+        dialog.getRootPane().setDefaultButton(content.done());
+        dialog.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ESCAPE"), "closeRules");
+        dialog.getRootPane().getActionMap().put("closeRules", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                dialog.dispose();
+            }
+        });
+
+        dialog.setSize(690, 665);
+        dialog.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent event) {
+                content.scroll().getViewport().setViewPosition(new Point(0, 0));
+            }
+        });
+        dialog.setLocationRelativeTo(parent);
+        dialog.setVisible(true);
+    }
+
+    /** The same production content is also suitable for off-screen visual checks. */
+    record RulesContent(JPanel root, JScrollPane scroll, JButton done) {}
+
+    static RulesContent createRulesContent(Runnable onClose) {
         JPanel root = new JPanel(new BorderLayout()) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -122,19 +169,27 @@ public final class RulesDialog {
                 g2.dispose();
             }
         };
-        root.setBorder(BorderFactory.createLineBorder(FRAME, 2));
-        dialog.setContentPane(root);
+        root.setBorder(BorderFactory.createLineBorder(FRAME, 1));
 
-        // Header
-        JPanel header = new JPanel(new BorderLayout(12, 0));
+        // A compact forest-green header, shared with the card-shop visual language.
+        JPanel header = new JPanel(new BorderLayout(12, 0)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setPaint(new GradientPaint(0, 0, TEXT, getWidth(), getHeight(), HEADER_END));
+                g2.fillRect(0, 0, getWidth(), getHeight());
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
         header.setOpaque(false);
-        header.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER), new EmptyBorder(19, 23, 19, 23)));
+        header.setBorder(new EmptyBorder(17, 22, 17, 22));
         header.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         JPanel headerText = new JPanel();
         headerText.setOpaque(false);
         headerText.setLayout(new BoxLayout(headerText, BoxLayout.Y_AXIS));
-        JLabel title = rightLabel("חוקי המשחק", 21, true, TEXT);
-        JLabel subtitle = rightLabel("רמה קלה, בינונית, קשה ו־Extreme · חוקי בסיס ותוספות", 13, false, MUTED);
+        JLabel title = rightLabel("חוקי המשחק", 24, true, Color.WHITE);
+        JLabel subtitle = rightLabel("רמה קלה, בינונית, קשה ו־Extreme · חוקי בסיס ותוספות", 13, false, HEADER_SUBTITLE);
         title.setAlignmentX(Component.RIGHT_ALIGNMENT);
         subtitle.setAlignmentX(Component.RIGHT_ALIGNMENT);
         headerText.add(title);
@@ -147,18 +202,6 @@ public final class RulesDialog {
         headerRight.add(headerText, BorderLayout.CENTER);
         header.add(headerRight, BorderLayout.LINE_START);
 
-        // Close button
-        JButton close = new JButton("×");
-        close.setName("rules-close");
-        close.setFont(new Font(Font.DIALOG, Font.PLAIN, 25));
-        close.setForeground(MUTED);
-        close.setBackground(PALE);
-        close.setFocusPainted(false);
-        close.setContentAreaFilled(false);
-        close.setBorder(new EmptyBorder(0, 8, 0, 8));
-        close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        close.addActionListener(e -> dialog.dispose());
-        header.add(close, BorderLayout.LINE_END);
         root.add(header, BorderLayout.NORTH);
 
         // Rule cards
@@ -171,33 +214,13 @@ public final class RulesDialog {
         // Footer
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
-        footer.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER), new EmptyBorder(14, 20, 14, 20)));
+        footer.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER), new EmptyBorder(12, 20, 12, 20)));
         JButton done = new FilledButton("הבנתי, בואו נשחק");
         done.setName("rules-done");
-        done.addActionListener(e -> dialog.dispose());
+        done.addActionListener(e -> onClose.run());
         footer.add(done, BorderLayout.CENTER);
         root.add(footer, BorderLayout.SOUTH);
-
-        // Keyboard shortcut
-        dialog.getRootPane().setDefaultButton(done);
-        dialog.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ESCAPE"), "closeRules");
-        dialog.getRootPane().getActionMap().put("closeRules", new AbstractAction() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                dialog.dispose();
-            }
-        });
-
-        // Dialog configuration
-        dialog.setSize(650, 665);
-        dialog.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowOpened(WindowEvent event) {
-                scroll.getViewport().setViewPosition(new Point(0, 0));
-            }
-        });
-        dialog.setLocationRelativeTo(parent);
-        dialog.setVisible(true);
+        return new RulesContent(root, scroll, done);
     }
 
     /** Same slim, rounded scroll bar as the question window, scoped to the rules dialog. */
@@ -214,13 +237,13 @@ public final class RulesDialog {
         JScrollBar bar = scroll.getVerticalScrollBar();
         bar.setUI(new RulesScrollBarUI());
         bar.setUnitIncrement(18);
-        bar.setPreferredSize(new Dimension(13, 0));
+        bar.setPreferredSize(new Dimension(12, 0));
         return scroll;
     }
 
     private static final class RulesScrollBarUI extends BasicScrollBarUI {
         @Override protected void configureScrollBarColors() {
-            thumbColor = new Color(160, 199, 177);
+            thumbColor = new Color(125, 177, 151);
             trackColor = PALE;
         }
 
@@ -257,48 +280,62 @@ public final class RulesDialog {
 
     /** Build every visible rules section in display order. Also usable by headless tests. */
     static JPanel createRulesCards() {
-        JPanel cards = new JPanel();
+        JPanel cards = new RulesList();
         cards.setLayout(new BoxLayout(cards, BoxLayout.Y_AXIS));
         cards.setOpaque(false);
-        cards.setBorder(new EmptyBorder(16, 19, 16, 19));
+        cards.setBorder(new EmptyBorder(14, 18, 16, 18));
         cards.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-        addRuleSection(cards, "חוקי הבסיס – כל הרמות", RULES, 1);
-        cards.add(Box.createVerticalStrut(15));
-        addRuleSection(cards, "רמה קלה", EASY_RULES, RULES.length + 1);
-        cards.add(Box.createVerticalStrut(15));
-        addRuleSection(cards, "תוספות – רמה בינונית", MEDIUM_RULES, RULES.length + EASY_RULES.length + 1);
-        cards.add(Box.createVerticalStrut(15));
+        addRuleSection(cards, "חוקי הבסיס – כל הרמות", RULES, 1, SectionStyle.COMMON);
+        cards.add(Box.createVerticalStrut(18));
+        addRuleSection(cards, "רמה קלה", EASY_RULES, RULES.length + 1, SectionStyle.EASY);
+        cards.add(Box.createVerticalStrut(18));
+        addRuleSection(cards, "תוספות – רמה בינונית", MEDIUM_RULES, RULES.length + EASY_RULES.length + 1, SectionStyle.MEDIUM);
+        cards.add(Box.createVerticalStrut(18));
         addRuleSection(cards, "תוספות – רמה קשה", HARD_RULES,
-                RULES.length + EASY_RULES.length + MEDIUM_RULES.length + 1);
+                RULES.length + EASY_RULES.length + MEDIUM_RULES.length + 1, SectionStyle.HARD);
         int next = RULES.length + EASY_RULES.length + MEDIUM_RULES.length + HARD_RULES.length + 1;
-        cards.add(Box.createVerticalStrut(15));
-        addRuleSection(cards, EXTREME_HEADING, EXTREME_RULES, next);
-        cards.add(Box.createVerticalStrut(15));
-        addRuleSection(cards, "חנות הקלפים – שמונת הקלפים", extremeCardRules(), next + EXTREME_RULES.length);
+        cards.add(Box.createVerticalStrut(18));
+        addRuleSection(cards, EXTREME_HEADING, EXTREME_RULES, next, SectionStyle.EXTREME);
+        cards.add(Box.createVerticalStrut(18));
+        addRuleSection(cards, "חנות הקלפים – שמונת הקלפים", extremeCardRules(), next + EXTREME_RULES.length, SectionStyle.SHOP);
         return cards;
     }
 
-    /** Add a named difficulty section without changing the existing card design. */
-    private static void addRuleSection(JPanel cards, String heading, String[][] rules, int firstNumber) {
-        JLabel section = rightLabel(heading, 16, true, TEXT);
+    /** Track the viewport width so the rule cards use the full available horizontal space. */
+    private static final class RulesList extends JPanel implements Scrollable {
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) { return 18; }
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(18, (orientation == SwingConstants.VERTICAL ? visible.height : visible.width) - 24);
+        }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
+    /** Add a visually distinct section without changing the rule order or labels. */
+    private static void addRuleSection(JPanel cards, String heading, String[][] rules, int firstNumber,
+                                       SectionStyle style) {
+        JLabel section = new SectionHeading(heading, style);
         if (EXTREME_HEADING.equals(heading)) section.setName("rules-extreme-heading");
         section.setAlignmentX(Component.CENTER_ALIGNMENT);
-        section.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        section.setMinimumSize(new Dimension(0, 40));
+        section.setPreferredSize(new Dimension(590, 40));
+        section.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         cards.add(section);
-        cards.add(Box.createVerticalStrut(9));
+        cards.add(Box.createVerticalStrut(8));
         for (int i = 0; i < rules.length; i++) {
-            JPanel card = ruleCard(firstNumber + i, rules[i][0], rules[i][1]);
+            JPanel card = ruleCard(firstNumber + i, rules[i][0], rules[i][1], style);
             card.setAlignmentX(Component.CENTER_ALIGNMENT);
             cards.add(card);
-            if (i < rules.length - 1) cards.add(Box.createVerticalStrut(9));
+            if (i < rules.length - 1) cards.add(Box.createVerticalStrut(8));
         }
     }
 
     /** Create a numbered rule card. */
-    private static JPanel ruleCard(int number, String heading, String description) {
+    private static JPanel ruleCard(int number, String heading, String description, SectionStyle style) {
         RoundedCard card = new RoundedCard();
         card.setLayout(new BorderLayout(12, 0));
-        card.setBorder(new EmptyBorder(12, 14, 12, 14));
+        card.setBorder(new EmptyBorder(13, 15, 13, 15));
         card.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
 
         // Number badge
@@ -307,15 +344,15 @@ public final class RulesDialog {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(SOFT_ACCENT);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                g2.setColor(style.soft);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 11, 11);
                 g2.dispose();
             }
         };
         badge.setOpaque(false);
-        badge.setPreferredSize(new Dimension(31, 31));
+        badge.setPreferredSize(new Dimension(34, 34));
         JLabel count = new JLabel(String.valueOf(number));
-        count.setForeground(ACCENT);
+        count.setForeground(style.accent);
         count.setFont(new Font(Font.DIALOG, Font.BOLD, 13));
         badge.add(count);
         JPanel badgeWrapper = new JPanel(new BorderLayout());
@@ -326,7 +363,7 @@ public final class RulesDialog {
         // Rule text
         JPanel text = new JPanel(new BorderLayout(0, 5));
         text.setOpaque(false);
-        JLabel title = rightLabel(heading, 15, true, TEXT);
+        JLabel title = rightLabel(heading, 16, true, TEXT);
         text.add(title, BorderLayout.NORTH);
         JTextPane explanation = new JTextPane();
         explanation.setText(description);
@@ -334,24 +371,24 @@ public final class RulesDialog {
         explanation.setFocusable(false);
         explanation.setOpaque(false);
         explanation.setBorder(null);
-        explanation.setFont(new Font(Font.DIALOG, Font.PLAIN, 13));
-        explanation.setForeground(MUTED);
+        explanation.setFont(new Font(Font.DIALOG, Font.PLAIN, 14));
+        explanation.setForeground(Theme.KOALA_TEXT);
         explanation.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         StyledDocument doc = explanation.getStyledDocument();
         SimpleAttributeSet paragraph = new SimpleAttributeSet();
         StyleConstants.setAlignment(paragraph, StyleConstants.ALIGN_RIGHT);
-        StyleConstants.setLineSpacing(paragraph, 0.22f);
+        StyleConstants.setLineSpacing(paragraph, 0.16f);
         doc.setParagraphAttributes(0, doc.getLength(), paragraph, false);
         text.add(explanation, BorderLayout.CENTER);
         card.add(text, BorderLayout.CENTER);
 
         // Measure wrapped Hebrew text at a conservative width instead of guessing from length.
         // The dialog scrolls vertically, so long explanations never need to be truncated.
-        explanation.setSize(new Dimension(470, Short.MAX_VALUE));
-        int height = Math.max(98, explanation.getPreferredSize().height
-                + title.getPreferredSize().height + 5 + 24 + 8);
+        explanation.setSize(new Dimension(500, Short.MAX_VALUE));
+        int height = Math.max(91, explanation.getPreferredSize().height
+                + title.getPreferredSize().height + 5 + 26 + 7);
         card.setMinimumSize(new Dimension(0, height));
-        card.setPreferredSize(new Dimension(575, height));
+        card.setPreferredSize(new Dimension(590, height));
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
         return card;
     }
@@ -365,6 +402,33 @@ public final class RulesDialog {
         return label;
     }
 
+    /** Rounded section header; its label remains a direct child for existing tests. */
+    private static final class SectionHeading extends JLabel {
+        private final SectionStyle style;
+
+        SectionHeading(String title, SectionStyle style) {
+            super(title, SwingConstants.RIGHT);
+            this.style = style;
+            setFont(Theme.font(16, true));
+            setForeground(style.accent);
+            setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            setBorder(new EmptyBorder(0, 15, 0, 19));
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(style.soft);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 13, 13);
+            g2.setColor(style.accent);
+            g2.fillRoundRect(getWidth() - 8, 8, 4, getHeight() - 16, 4, 4);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
     /** Draw the book icon. */
     private static final class BookMark extends JComponent {
         BookMark() {
@@ -375,11 +439,11 @@ public final class RulesDialog {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(Color.WHITE);
+            g2.setColor(new Color(255, 255, 255, 34));
             g2.fillRoundRect(1, 1, 43, 43, 13, 13);
-            g2.setColor(BORDER);
+            g2.setColor(new Color(255, 255, 255, 70));
             g2.drawRoundRect(1, 1, 43, 43, 13, 13);
-            g2.setColor(ACCENT);
+            g2.setColor(Color.WHITE);
             g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.drawRoundRect(12, 12, 21, 22, 3, 3);
             g2.drawLine(17, 18, 28, 18);
@@ -399,12 +463,12 @@ public final class RulesDialog {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(new Color(28, 95, 73, 13));
+            g2.fillRoundRect(1, 3, getWidth() - 2, getHeight() - 3, 17, 17);
             g2.setColor(CARD_SURFACE);
-            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 3, 17, 17);
             g2.setColor(BORDER);
-            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
-            g2.setColor(new Color(102, 170, 132));
-            g2.fillRoundRect(getWidth() - 6, 13, 3, getHeight() - 26, 3, 3);
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 3, 17, 17);
             g2.dispose();
             super.paintComponent(g);
         }
@@ -430,7 +494,11 @@ public final class RulesDialog {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             Color fill = getModel().isPressed() ? Theme.KOALA_PRIMARY_DARK : getModel().isRollover() ? ACCENT_HOVER : ACCENT;
             g2.setColor(fill);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 13, 13);
+            if (isFocusOwner()) {
+                g2.setColor(new Color(233, 248, 240));
+                g2.drawRoundRect(3, 3, getWidth() - 7, getHeight() - 7, 10, 10);
+            }
             g2.dispose();
             super.paintComponent(g);
         }
