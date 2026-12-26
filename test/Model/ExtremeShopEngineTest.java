@@ -37,7 +37,7 @@ class ExtremeShopEngineTest {
 
         assertTrue(buy(engine, ExtremeCard.BASE_EXIT, "piece:2").successful());
 
-        assertEquals(List.of("piece 2, coins 50", "refresh"), events);
+        assertEquals(List.of("piece 2, coins 0", "refresh"), events);
         assertEquals(0, state.piece(2).step());
         assertEquals(CardWindow.CLOSED, state.cardWindow());
         engine.rollDice();                          // 3

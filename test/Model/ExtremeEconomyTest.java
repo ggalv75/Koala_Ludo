@@ -14,7 +14,7 @@ class ExtremeEconomyTest {
         assertEquals(50, ExtremeCard.DICE_LOCK.price());
         assertEquals(15, ExtremeCard.DOUBLE_REWARD.price());
         assertEquals(40, ExtremeCard.MANDATORY_QUESTION.price());
-        assertEquals(50, ExtremeCard.BASE_EXIT.price());
+        assertEquals(100, ExtremeCard.BASE_EXIT.price());
         assertEquals(30, ExtremeCard.CONDITIONAL_REROLL.price());
         assertEquals(20, ExtremeCard.SNAKE_IMMUNITY.price());
     }

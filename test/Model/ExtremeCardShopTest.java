@@ -62,7 +62,7 @@ class ExtremeCardShopTest {
     @Test
     void baseExitChargesOnlyOnApprovedReleaseAndKeepsTheFullTurn() {
         assertTrue(buy(ExtremeCard.BASE_EXIT, "piece:0").successful());
-        assertEquals(50, economy.balanceOf(0));
+        assertEquals(0, economy.balanceOf(0));
         assertEquals(0, state.piece(0).step());
         assertEquals(0, state.currentPlayerIndex());
         assertEquals(GameState.Phase.WAITING_FOR_ROLL, state.phase());
@@ -133,10 +133,11 @@ class ExtremeCardShopTest {
 
     @Test
     void insufficientBalanceRejectsWithoutEffectOrQuota() {
-        economy.applyPenalty(0, 51, "setup:1");
+        economy.applyPenalty(0, 1, "setup:1");
         assertFalse(offer(ExtremeCard.BASE_EXIT).available());
         assertFalse(buy(ExtremeCard.BASE_EXIT, "piece:0").successful());
-        assertEquals(49, economy.balanceOf(0));
+        assertEquals(99, economy.balanceOf(0));
+        assertTrue(state.piece(0).isInCastle());
         assertFalse(state.cardTurn().cardBought());
     }
 

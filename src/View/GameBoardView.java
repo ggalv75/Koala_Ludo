@@ -3,6 +3,8 @@ package View;
 import Model.*;
 import View.GameSounds.SoundEffect;
 import javax.swing.*;
+import javax.swing.plaf.basic.BasicScrollBarUI;
+import java.awt.geom.Path2D;
 import java.awt.*;
 import java.util.List;
 import java.util.ArrayList;
@@ -379,47 +381,68 @@ public final class GameBoardView extends JPanel implements GameListener {
                 super.paintComponent(g);
             }
         };
-        button.setFont(Theme.font(16, true));
+        button.setFont(Theme.font(14, true));
         button.setForeground(new Color(89, 67, 19));
         button.setContentAreaFilled(false);
         button.setBorderPainted(false);
         button.setFocusPainted(false);
         button.setOpaque(false);
         button.setRolloverEnabled(true);
-        button.setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
+        button.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        // Extreme: draw a scalable coin icon without external image resources.
-        button.setIcon(new Icon() {
-            @Override
-            public int getIconWidth() {
-                return 24;
-            }
-            @Override
-            public int getIconHeight() {
-                return 24;
-            }
-            @Override
-            public void paintIcon(Component c, Graphics g, int x, int y) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-                        RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(169, 119, 30));
-                g2.fillOval(x + 1, y + 1, 22, 22);
-                g2.setColor(new Color(255, 221, 128));
-                g2.fillOval(x + 3, y + 3, 18, 18);
-                g2.setColor(new Color(196, 144, 40));
-                g2.drawOval(x + 5, y + 5, 14, 14);
-                g2.fillOval(x + 10, y + 10, 4, 4);
-                g2.dispose();
-            }
-        });
-        button.setIconTextGap(12);
+        // A compact storefront symbol, drawn locally to match the other header icons.
+        Icon storefront = new ShopIcon();
+        button.setIcon(storefront);
+        button.setDisabledIcon(storefront);
+        button.setIconTextGap(7);
         button.setHorizontalTextPosition(SwingConstants.LEFT);
         button.setHorizontalAlignment(SwingConstants.CENTER);
-        // Match the existing header height while making the shop more prominent.
-        button.setPreferredSize(new Dimension(270,
-                createGameButton("יציאה למסך הפתיחה", false).getPreferredSize().height));
+        // Let the text, icon and padding determine the compact size rather than a fixed 270px width.
+        button.getAccessibleContext().setAccessibleName("פתיחת חנות הקלפים");
         return button;
+    }
+
+    /** Storefront with a striped canopy, display window and entrance. */
+    private static final class ShopIcon implements Icon {
+        private static final int SIZE = 20;
+
+        @Override public int getIconWidth() { return SIZE; }
+        @Override public int getIconHeight() { return SIZE; }
+
+        @Override public void paintIcon(Component component, Graphics graphics, int x, int y) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.translate(x, y);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Color ink = component.isEnabled() ? new Color(89, 67, 19) : new Color(136, 126, 100);
+            g.setColor(ink);
+            g.setStroke(new BasicStroke(1.55f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            // Facade, doorway and shop window.
+            g.drawRoundRect(4, 8, 12, 10, 2, 2);
+            g.drawRect(11, 12, 3, 6);
+            g.drawRoundRect(6, 11, 3, 3, 1, 1);
+            // Awning with four scalloped sections.
+            Path2D awning = new Path2D.Double();
+            awning.moveTo(5, 3);
+            awning.lineTo(15, 3);
+            awning.lineTo(18, 7);
+            awning.quadTo(18, 10, 16, 10);
+            awning.quadTo(14, 10, 14, 8);
+            awning.quadTo(14, 10, 12, 10);
+            awning.quadTo(10, 10, 10, 8);
+            awning.quadTo(10, 10, 8, 10);
+            awning.quadTo(6, 10, 6, 8);
+            awning.quadTo(6, 10, 4, 10);
+            awning.quadTo(2, 10, 2, 7);
+            awning.closePath();
+            g.setColor(component.isEnabled() ? new Color(255, 229, 153) : new Color(234, 228, 208));
+            g.fill(awning);
+            g.setColor(ink);
+            g.draw(awning);
+            g.drawLine(8, 3, 7, 7);
+            g.drawLine(12, 3, 13, 7);
+            g.drawLine(2, 7, 18, 7);
+            g.dispose();
+        }
     }
 
     /** Builds the sidebar containing game status, dice controls, players and event log. */
@@ -522,17 +545,67 @@ public final class GameBoardView extends JPanel implements GameListener {
         log.setMargin(new Insets(8,8,8,8));
         log.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         JScrollPane logScroll = new JScrollPane(log);
+        logScroll.setName("board-log-scroll");
         logScroll.setBorder(BorderFactory.createLineBorder(Theme.KOALA_BORDER));
-        logScroll.getVerticalScrollBar().setUnitIncrement(12);
+        styleBoardScrollPane(logScroll, 12);
         logCard.add(logScroll,BorderLayout.CENTER);
         side.add(fullWidth(logCard,180));
         JScrollPane sidebar = new JScrollPane(side,JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sidebar.setName("board-sidebar-scroll");
         sidebar.setBorder(null);
         sidebar.setOpaque(false);
         sidebar.getViewport().setOpaque(false);
         sidebar.setPreferredSize(new Dimension(338,700));
-        sidebar.getVerticalScrollBar().setUnitIncrement(16);
+        styleBoardScrollPane(sidebar, 16);
         return sidebar;
+    }
+
+    /** Match the slim green scroll bars used in questions and rules; change only this board's panes. */
+    private static void styleBoardScrollPane(JScrollPane pane, int unitIncrement) {
+        JScrollBar bar = pane.getVerticalScrollBar();
+        bar.setUI(new BoardScrollBarUI());
+        bar.setPreferredSize(new Dimension(13, 0));
+        bar.setUnitIncrement(unitIncrement);
+        pane.setWheelScrollingEnabled(true);
+    }
+
+    /** Rounded green thumb without the default Swing blue chrome or arrow buttons. */
+    private static final class BoardScrollBarUI extends BasicScrollBarUI {
+        @Override protected void configureScrollBarColors() {
+            thumbColor = new Color(160, 199, 177);
+            trackColor = Theme.KOALA_BACKGROUND;
+        }
+
+        @Override protected JButton createDecreaseButton(int orientation) { return hiddenArrow(); }
+        @Override protected JButton createIncreaseButton(int orientation) { return hiddenArrow(); }
+
+        private static JButton hiddenArrow() {
+            JButton button = new JButton();
+            Dimension zero = new Dimension(0, 0);
+            button.setPreferredSize(zero);
+            button.setMinimumSize(zero);
+            button.setMaximumSize(zero);
+            button.setFocusable(false);
+            return button;
+        }
+
+        @Override protected Dimension getMinimumThumbSize() { return new Dimension(9, 28); }
+
+        @Override protected void paintTrack(Graphics graphics, JComponent component, Rectangle bounds) {
+            graphics.setColor(trackColor);
+            graphics.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+        }
+
+        @Override protected void paintThumb(Graphics graphics, JComponent component, Rectangle bounds) {
+            if (bounds.isEmpty() || !component.isEnabled()) return;
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(isDragging ? Theme.KOALA_PRIMARY_DARK
+                    : isThumbRollover() ? Theme.KOALA_PRIMARY : thumbColor);
+            g.fillRoundRect(bounds.x + 3, bounds.y + 2, Math.max(1, bounds.width - 6),
+                    Math.max(1, bounds.height - 4), 10, 10);
+            g.dispose();
+        }
     }
 
     /** Creates a rounded panel with a custom background and border. */
