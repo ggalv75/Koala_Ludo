@@ -74,7 +74,93 @@ class ExtremeShopEngineTest {
         assertEquals(28, engine.state().piece(0).step());
         assertEquals(80, coins(engine, GAL));
     }
+    @Test
+    @DisplayName("Exact Move is bought through the shop and only its selected extended move remains")
+    void exactMoveThroughTheShop() {
+        GameEngine engine = ExtremeTestSupport.engine(
+                ExtremeTestSupport.plainBoard(), 2, 3, 2);
+        GameState state = engine.state();
+        state.piece(0).moveTo(20);
+        engine.rollDice();
 
+        ExtremeCardShop.Snapshot shop = engine.cardShop();
+        ExtremeCardShop.Offer offer = shop.offers().stream()
+                .filter(item -> item.card() == ExtremeCard.EXACT_MOVE)
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(offer.available(), offer.reason());
+        List<Move> originalMoves = state.legalMoves();
+
+        ExtremeCardShop.PurchaseResult rejected = engine.buyCard(
+                new ExtremeCardShop.PurchaseRequest(
+                        shop.turnId(), shop.playerIndex(),
+                        ExtremeCard.EXACT_MOVE, "exact:999:1"));
+
+        assertFalse(rejected.successful());
+        assertEquals(originalMoves, state.legalMoves());
+        assertEquals(100, coins(engine, GAL));
+        assertFalse(state.cardTurn().cardBought());
+
+        ExtremeCardShop.Target target = offer.targets().stream()
+                .filter(item -> item.id().equals("exact:0:1"))
+                .findFirst()
+                .orElseThrow();
+
+        ExtremeCardShop.PurchaseResult purchased = engine.buyCard(
+                new ExtremeCardShop.PurchaseRequest(
+                        shop.turnId(), shop.playerIndex(),
+                        ExtremeCard.EXACT_MOVE, target.id()));
+
+        assertTrue(purchased.successful(), purchased.message());
+        assertEquals(55, coins(engine, GAL));
+        assertEquals(List.of(new Move(0, 20, 24, false, false)), state.legalMoves());
+        assertTrue(state.cardTurn().cardBought());
+
+        assertTrue(engine.movePiece(0));
+        assertEquals(24, state.piece(0).step());
+        assertEquals(DOR, state.currentPlayerIndex());
+    }
+
+    @Test
+    @DisplayName("Mandatory Question is bought through the shop for a legal rival")
+    void mandatoryQuestionThroughTheShop() {
+        GameEngine engine = ExtremeTestSupport.engine(
+                ExtremeTestSupport.plainBoard(), 2, 3, 2);
+        GameState state = engine.state();
+        ExtremeCardShop.Snapshot shop = engine.cardShop();
+
+        ExtremeCardShop.Offer offer = shop.offers().stream()
+                .filter(item -> item.card() == ExtremeCard.MANDATORY_QUESTION)
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(offer.available(), offer.reason());
+        assertEquals(List.of("player:1"),
+                offer.targets().stream().map(ExtremeCardShop.Target::id).toList());
+
+        ExtremeCardShop.PurchaseResult rejected = engine.buyCard(
+                new ExtremeCardShop.PurchaseRequest(
+                        shop.turnId(), shop.playerIndex(),
+                        ExtremeCard.MANDATORY_QUESTION, "player:0"));
+
+        assertFalse(rejected.successful());
+        assertEquals(100, coins(engine, GAL));
+        assertFalse(state.cardTurn().owesQuestion(DOR));
+        assertFalse(state.cardTurn().cardBought());
+
+        ExtremeCardShop.PurchaseResult purchased = engine.buyCard(
+                new ExtremeCardShop.PurchaseRequest(
+                        shop.turnId(), shop.playerIndex(),
+                        ExtremeCard.MANDATORY_QUESTION, "player:1"));
+
+        assertTrue(purchased.successful(), purchased.message());
+        assertEquals(60, coins(engine, GAL));
+        assertFalse(state.cardTurn().owesQuestion(GAL));
+        assertTrue(state.cardTurn().owesQuestion(DOR));
+        assertTrue(state.cardTurn().cardBought());
+        assertEquals(CardWindow.CLOSED, state.cardWindow());
+    }
     @Test
     @DisplayName("P. 4: 30 coins for the captures of one move, and again for a capture in the extra throw")
     void captureIsRewardedOncePerMove() {
@@ -161,7 +247,45 @@ class ExtremeShopEngineTest {
         assertEquals(Set.of(), engine.cardsOn(gal));
         assertEquals(Set.of(), engine.cardsOn(dor));
     }
+    @Test
+    @DisplayName("Exact Move bought through the shop preserves a six and its extra throw")
+    void exactMoveThroughShopPreservesSix() {
+        GameEngine engine = ExtremeTestSupport.engine(
+                ExtremeTestSupport.plainBoard(), 2, 6, 2, 3, 2);
+        GameState state = engine.state();
+        state.piece(0).moveTo(10);
 
+        engine.rollDice();
+        DiceRoll originalRoll = new DiceRoll(6, MultiplierDie.ULTRA_BOOST, 2);
+        assertEquals(originalRoll, state.lastRoll());
+
+        ExtremeCardShop.Snapshot shop = engine.cardShop();
+        ExtremeCardShop.Offer offer = shop.offers().stream()
+                .filter(item -> item.card() == ExtremeCard.EXACT_MOVE)
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(offer.available(), offer.reason());
+
+        ExtremeCardShop.Target target = offer.targets().stream()
+                .filter(item -> item.id().equals("exact:0:2"))
+                .findFirst()
+                .orElseThrow();
+
+        ExtremeCardShop.PurchaseResult result = engine.buyCard(
+                new ExtremeCardShop.PurchaseRequest(
+                        shop.turnId(), shop.playerIndex(),
+                        ExtremeCard.EXACT_MOVE, target.id()));
+
+        assertTrue(result.successful(), result.message());
+        assertEquals(55, coins(engine, GAL));
+        assertEquals(originalRoll, state.lastRoll());
+
+        assertTrue(engine.movePiece(0));
+        assertEquals(18, state.piece(0).step());
+        assertEquals(GAL, state.currentPlayerIndex());
+        assertEquals(1, state.consecutiveSixes());
+    }
     @Test
     @DisplayName("P. 6: a new game starts from 100 coins")
     void newGameStartsAgain() {
