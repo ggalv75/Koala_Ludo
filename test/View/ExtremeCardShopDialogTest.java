@@ -30,7 +30,27 @@ class ExtremeCardShopDialogTest {
         return new ExtremeCardShop.Snapshot("Diana", 0, balance, "turn-1",
                 bought ? CardWindow.CLOSED : CardWindow.BEFORE_FIRST_THROW, offers);
     }
+    private ExtremeCardShop.Snapshot snapshotWithTargets(
+            int balance,
+            ExtremeCard card,
+            CardWindow window,
+            List<ExtremeCardShop.Target> targets) {
+        ExtremeCardShop.Snapshot base = snapshot(balance, false);
 
+        List<ExtremeCardShop.Offer> offers = base.offers().stream()
+                .map(offer -> offer.card() == card
+                        ? new ExtremeCardShop.Offer(card, true, "", targets)
+                        : offer)
+                .toList();
+
+        return new ExtremeCardShop.Snapshot(
+                base.playerName(),
+                base.playerIndex(),
+                base.balance(),
+                base.turnId(),
+                window,
+                offers);
+    }
     private Component find(Component component, String name) {
         if (name.equals(component.getName())) return component;
         if (component instanceof Container container) {
@@ -205,7 +225,83 @@ class ExtremeCardShopDialogTest {
             }
         });
     }
+    @Test
+    void exactMoveLetsThePlayerChooseAnEngineProvidedMove() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AtomicReference<ExtremeCardShop.PurchaseRequest> sent = new AtomicReference<>();
 
+            ExtremeCardShop.Snapshot state = snapshotWithTargets(
+                    100,
+                    ExtremeCard.EXACT_MOVE,
+                    CardWindow.CHOOSING_PIECE,
+                    List.of(
+                            new ExtremeCardShop.Target("exact:0:1", "כלי 1 · צעד נוסף אחד"),
+                            new ExtremeCardShop.Target("exact:0:2", "כלי 1 · שני צעדים נוספים")));
+
+            JPanel panel = ExtremeCardShopDialog.createContent(
+                    () -> state,
+                    request -> {
+                        sent.set(request);
+                        return new ExtremeCardShop.PurchaseResult(true, "נרכש");
+                    },
+                    () -> {});
+
+            JComboBox<?> targets = (JComboBox<?>) find(panel, "target-EXACT_MOVE");
+            JButton buy = (JButton) find(panel, "buy-EXACT_MOVE");
+
+            assertEquals(2, targets.getItemCount());
+            assertFalse(buy.isEnabled());
+
+            targets.setSelectedIndex(1);
+            assertTrue(buy.isEnabled());
+            buy.doClick();
+
+            assertNotNull(sent.get());
+            assertEquals(ExtremeCard.EXACT_MOVE, sent.get().card());
+            assertEquals("exact:0:2", sent.get().targetId());
+            assertEquals("turn-1", sent.get().turnId());
+            assertEquals(0, sent.get().playerIndex());
+        });
+    }
+
+    @Test
+    void mandatoryQuestionLetsThePlayerChooseTheRival() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AtomicReference<ExtremeCardShop.PurchaseRequest> sent = new AtomicReference<>();
+
+            ExtremeCardShop.Snapshot state = snapshotWithTargets(
+                    100,
+                    ExtremeCard.MANDATORY_QUESTION,
+                    CardWindow.BEFORE_FIRST_THROW,
+                    List.of(
+                            new ExtremeCardShop.Target("player:1", "Omer"),
+                            new ExtremeCardShop.Target("player:2", "Gal")));
+
+            JPanel panel = ExtremeCardShopDialog.createContent(
+                    () -> state,
+                    request -> {
+                        sent.set(request);
+                        return new ExtremeCardShop.PurchaseResult(true, "נרכש");
+                    },
+                    () -> {});
+
+            JComboBox<?> targets = (JComboBox<?>) find(panel, "target-MANDATORY_QUESTION");
+            JButton buy = (JButton) find(panel, "buy-MANDATORY_QUESTION");
+
+            assertEquals(2, targets.getItemCount());
+            assertFalse(buy.isEnabled());
+
+            targets.setSelectedIndex(1);
+            assertTrue(buy.isEnabled());
+            buy.doClick();
+
+            assertNotNull(sent.get());
+            assertEquals(ExtremeCard.MANDATORY_QUESTION, sent.get().card());
+            assertEquals("player:2", sent.get().targetId());
+            assertEquals("turn-1", sent.get().turnId());
+            assertEquals(0, sent.get().playerIndex());
+        });
+    }
     @Test
     void longUnavailableReasonsRemainVisibleAfterResizing() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -256,3 +352,4 @@ class ExtremeCardShopDialogTest {
         }
     }
 }
+
