@@ -24,7 +24,10 @@ public final class LudoApplication {
         } catch (IOException | SQLException | RuntimeException error) {
             String message = "לא ניתן לפתוח את נתוני המשחק.\n"
                     + "יש לוודא שקובצי הנתונים ומפתח בסיס הנתונים זמינים.";
-            SwingUtilities.invokeLater(() -> Dialogs.error(null, message));
+            SwingUtilities.invokeLater(() -> {
+                ToolTipManager.sharedInstance().setEnabled(false);
+                Dialogs.error(null, message);
+            });
             return;
         }
 
@@ -45,6 +48,10 @@ public final class LudoApplication {
             } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ignored) {
                 // The default look and feel is fine as well.
             }
+
+            // Disable Swing hover popups globally for the entire application.
+            // Keep hover highlights, input focus and ordinary dialogs unchanged.
+            ToolTipManager.sharedInstance().setEnabled(false);
 
             GameSounds sounds = null;
             try {

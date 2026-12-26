@@ -242,8 +242,8 @@ class GameControllerIntegrationTest {
         }
         assertEquals("חוקי המשחק", actualTitle.get(),
                 "Incorrect rules dialog title");
-        assertEquals(Integer.valueOf(28), actualRuleCount.get(),
-                "Expected 12 common, 1 Easy, 10 Medium and 5 Hard rules");
+        assertEquals(Integer.valueOf(44), actualRuleCount.get(),
+                "Expected 12 common, 1 Easy, 10 Medium, 5 Hard and 16 Extreme rules");
         assertTrue(rulesText.get().contains("Boost"));
         assertTrue(rulesText.get().contains("משבצת שאלה"));
         assertTrue(rulesText.get().contains("התור הבא שלו מתקיים כרגיל"));
