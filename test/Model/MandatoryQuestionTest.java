@@ -81,7 +81,7 @@ class MandatoryQuestionTest {
     @DisplayName("P. 5: a question later in the chain settles the card too")
     void questionLaterInTheChainSettlesTheCard() {
         Board board = ExtremeTestSupport.boardWithSurpriseAt(red(23));
-        GameEngine engine = engine(board, red(20), new SurpriseSelector(new TestSupport.ScriptedRandom(31)), 2, 2);
+        GameEngine engine = engine(board, red(20), new SurpriseSelector(new TestSupport.ScriptedRandom(57)), 2, 2);
         engine.state().piece(0).moveTo(21);
         engine.rollDice();
         engine.movePiece(0);                        // surprise on 23, three steps back to the question
@@ -96,7 +96,7 @@ class MandatoryQuestionTest {
     @DisplayName("P. 5: dropped when the chain returned the piece to the castle")
     void droppedInTheCastle() {
         Board board = ExtremeTestSupport.boardWithSurpriseAt(red(23));
-        GameEngine engine = engine(board, null, new SurpriseSelector(new TestSupport.ScriptedRandom(21)), 3, 2);
+        GameEngine engine = engine(board, null, new SurpriseSelector(new TestSupport.ScriptedRandom(82)), 3, 2);
         engine.state().piece(0).moveTo(20);
         engine.rollDice();
         engine.movePiece(0);

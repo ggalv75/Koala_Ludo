@@ -77,7 +77,58 @@ class SurpriseSelectorTest {
         assertEquals(10,
                 SurpriseType.ULTRA_BOOST_ROLL.probabilityPercent());
     }
+    @Test
+    void everyExtremeTicketProducesTheRequiredOutcome() {
+        for (int ticket = 0; ticket < 100; ticket++) {
+            SurpriseType expected;
 
+            if (ticket < 25) {
+                expected = SurpriseType.WIN_50_COINS;
+            } else if (ticket < 40) {
+                expected = SurpriseType.WIN_30_COINS;
+            } else if (ticket < 55) {
+                expected = SurpriseType.LOSE_30_COINS;
+            } else if (ticket < 70) {
+                expected = SurpriseType.MOVE_BACKWARD_THREE;
+            } else if (ticket < 80) {
+                expected = SurpriseType.LOSE_NEXT_TURN;
+            } else if (ticket < 90) {
+                expected = SurpriseType.RETURN_TO_CASTLE;
+            } else {
+                expected = SurpriseType.ULTRA_BOOST_ROLL;
+            }
+
+            SurpriseSelector selector =
+                    new SurpriseSelector(new FixedRandom(ticket));
+
+            assertEquals(expected, selector.draw(Difficulty.EXTREME),
+                    "תוצאה שגויה בהגרלת Extreme עבור כרטיס " + ticket);
+        }
+    }
+
+    @Test
+    void originalDifficultiesKeepTheirExistingDistribution() {
+        Difficulty[] originalDifficulties = {
+                Difficulty.EASY,
+                Difficulty.MEDIUM,
+                Difficulty.HARD
+        };
+
+        for (Difficulty difficulty : originalDifficulties) {
+            for (int ticket = 0; ticket < 100; ticket++) {
+                SurpriseType expected =
+                        new SurpriseSelector(new FixedRandom(ticket)).draw();
+
+                SurpriseType actual =
+                        new SurpriseSelector(new FixedRandom(ticket))
+                                .draw(difficulty);
+
+                assertEquals(expected, actual,
+                        "ההגרלה המקורית השתנתה ברמה " + difficulty
+                                + ", כרטיס " + ticket);
+            }
+        }
+    }
     @Test
     void rejectsNullRandomSource() {
         assertThrows(NullPointerException.class,

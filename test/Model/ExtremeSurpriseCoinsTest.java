@@ -55,18 +55,24 @@ class ExtremeSurpriseCoinsTest {
         assertEquals(0, coins(engine, GAL));
     }
 
-    /** The first ticket of the draw is replaced by the given outcome. */
     private static GameEngine engineDrawing(SurpriseType type, Integer... dice) {
-        SurpriseStrategies standard = new SurpriseStrategies();
-        Map<SurpriseType, SurpriseStrategy> strategies = new EnumMap<>(SurpriseType.class);
-        for (SurpriseType each : SurpriseType.values()) strategies.put(each, standard.forType(each));
-        strategies.put(SurpriseType.DIRECT_FINISH, standard.forType(type));
-        return new GameEngine(ExtremeTestSupport.boardWithSurpriseAt(SURPRISE), List.of("Gal", "Dor"),
-                List.of(PlayerColor.values()).subList(0, 2), new Dice(new TestSupport.ScriptedRandom(dice)),
-                new TestSupport.ManualClock(), new SurpriseSelector(new TestSupport.ScriptedRandom(1, 1)),
-                new SurpriseStrategies(strategies));
-    }
+        int scriptedValue = switch (type) {
+            case WIN_50_COINS -> 1;
+            case WIN_30_COINS -> 27;
+            case LOSE_30_COINS -> 42;
+            default -> throw new IllegalArgumentException(
+                    "Expected a coin surprise, got " + type);
+        };
 
+        return new GameEngine(
+                ExtremeTestSupport.boardWithSurpriseAt(SURPRISE),
+                List.of("Gal", "Dor"),
+                List.of(PlayerColor.values()).subList(0, 2),
+                new Dice(new TestSupport.ScriptedRandom(dice)),
+                new TestSupport.ManualClock(),
+                new SurpriseSelector(
+                        new TestSupport.ScriptedRandom(scriptedValue, scriptedValue)));
+    }
     private static int coins(GameEngine engine, int player) {
         return engine.coinsOf(engine.state().players().get(player));
     }
