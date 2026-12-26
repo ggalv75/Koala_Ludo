@@ -138,10 +138,41 @@ class RulesDialogContentTest {
     @Test
     void extremeBoardAndJumpsAreExplained() throws Exception {
         String displayed = text(cards());
-        assertTrue(displayed.contains("שני נחשים ושני סולמות"));
+        assertTrue(displayed.contains("ארבעה נחשים וארבעה סולמות"));
+        assertTrue(displayed.contains("שניים מכל סוג באורך 4 צעדים ושניים מכל סוג באורך 6 צעדים"));
+        assertFalse(displayed.contains("בלוח שני נחשים ושני סולמות"));
         assertTrue(displayed.contains("מעבר מעל הכניסה אינו מפעיל קפיצה"));
         assertTrue(displayed.contains("אם חסימת יריב נמצאת בדרך או ביעד"));
-        assertTrue(displayed.contains("למעט השינויים המפורטים כאן"));
+        assertTrue(displayed.contains("אם הנחיתה ביעד מחייבת אכילת כלי יריב מוגן באפוד"));
+        assertTrue(displayed.contains("הקפיצה מתבטלת והכלי נשאר בכניסה"));
+    }
+
+    @Test
+    void extremeRulesTakePrecedenceWhenTheyConflictWithBaseRules() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("חוקי הבסיס וחוקי הרמה הקשה חלים גם כאן"));
+        assertTrue(displayed.contains("במקרה של סתירה, החוקים הייחודיים לרמת Extreme גוברים"));
+    }
+
+    @Test
+    void shieldExplainsForbiddenLandingsAndForcedBackwardMovement() throws Exception {
+        JPanel panel = cards();
+        String shieldHeading = ExtremeCard.SHIELD.displayName() + " · " + ExtremeCard.SHIELD.price() + " מטבעות";
+        String shield = components(panel, JPanel.class).stream()
+                .filter(card -> components(card, JLabel.class).stream()
+                        .anyMatch(label -> shieldHeading.equals(label.getText())))
+                .filter(card -> components(card, JTextPane.class).size() == 1)
+                .findFirst()
+                .map(card -> components(card, JTextPane.class).get(0).getText())
+                .orElseThrow();
+        assertTrue(shield.contains("נחיתה המחייבת אכילת כלי מוגן באפוד אסורה"));
+        assertTrue(shield.contains("אפשר לעבור מעליו"));
+        assertTrue(shield.contains("לנחות במשבצת מוגנת שבה לא מתבצעת אכילה"));
+        assertTrue(shield.contains("בתנועה כפויה לאחור בעקבות שאלה או הפתעה"));
+        assertTrue(shield.contains("התנועה מתקצרת למשבצת החוקית הרחוקה ביותר שניתן להגיע אליה בכיוון לאחור"));
+        assertTrue(shield.contains("הכלי נשאר במקומו ללא אירוע נחיתה נוסף"));
+        assertTrue(shield.contains("כל האירועים במשבצת הנחיתה בפועל מופעלים"));
+        assertTrue(shield.contains("עד תחילת התור הבא שלכם, גם אם תדלגו עליו"));
     }
 
     @Test
