@@ -101,7 +101,7 @@ class EventIdsTest {
         QuestionRepository questions = QuestionRepository.fromResources();
         Board board = ExtremeTestSupport.boardWithSurpriseAt(red(22));
         GameEngine engine = ExtremeTestSupport.engine(board, 2, new Dice(new TestSupport.ScriptedRandom(1, 2)),
-                new SurpriseSelector(new TestSupport.ScriptedRandom(57, 82))); // three steps back, then a lost turn
+                new SurpriseSelector(new TestSupport.ScriptedRandom(57, 72))); // three steps back, then a lost turn
         engine.configureQuestions(new QuestionService(questions),
                 square -> red(19).equals(square) ? Optional.of(QuestionLevel.HARD) : Optional.empty());
         GameState state = engine.state();

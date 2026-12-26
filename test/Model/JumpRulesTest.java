@@ -134,7 +134,8 @@ class JumpRulesTest {
     @DisplayName("P. 2: a landing caused by a surprise activates the snake")
     void surpriseLandingActivatesTheSnake() {
         Board board = ExtremeTestSupport.boardWithSurpriseAt(red(31), SNAKE);
-        SurpriseSelector threeBack = new SurpriseSelector(new TestSupport.ScriptedRandom(57)); // ticket 30
+        SurpriseSelector threeBack =
+                new SurpriseSelector(new TestSupport.ScriptedRandom(57)); // ScriptedRandom input 57 produces ticket 56
         GameEngine engine = ExtremeTestSupport.engine(board, 2,
                 new Dice(new TestSupport.ScriptedRandom(1, 2)), threeBack);
         engine.state().piece(0).moveTo(30);
