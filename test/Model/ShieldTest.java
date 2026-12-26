@@ -52,7 +52,7 @@ class ShieldTest {
 
         GameEngine surprise = ExtremeTestSupport.engine(ExtremeTestSupport.boardWithSurpriseAt(red(22)), 2,
                 new Dice(new TestSupport.ScriptedRandom(2, 2)),
-                new SurpriseSelector(new TestSupport.ScriptedRandom(31))); // three steps back
+                new SurpriseSelector(new TestSupport.ScriptedRandom(57))); // three steps back
         surprise.state().piece(0).moveTo(20);
         shieldAt(surprise, 19);
         surprise.rollDice();
@@ -119,7 +119,7 @@ class ShieldTest {
     void surpriseStillReturnsThePieceToTheCastle() {
         GameEngine engine = ExtremeTestSupport.engine(ExtremeTestSupport.boardWithSurpriseAt(red(22)), 2,
                 new Dice(new TestSupport.ScriptedRandom(2, 2)),
-                new SurpriseSelector(new TestSupport.ScriptedRandom(21))); // return to the castle
+                new SurpriseSelector(new TestSupport.ScriptedRandom(82))); // return to the castle
         GameState state = engine.state();
         state.piece(0).moveTo(20);
         state.cardTurn().addShield(0);

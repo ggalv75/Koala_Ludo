@@ -3,7 +3,7 @@ package Model;
 import java.util.Objects;
 import java.util.Random;
 
-/** Draws one surprise according to the probabilities required by FR-38. */
+/** Draws a surprise according to the selected difficulty. */
 public final class SurpriseSelector {
     private final Random random;
 
@@ -17,7 +17,7 @@ public final class SurpriseSelector {
         this.random = Objects.requireNonNull(random);
     }
 
-    /** Draw one outcome using its percentage weight. */
+    /** Draw using the original probabilities. */
     public SurpriseType draw() {
         int ticket = random.nextInt(100);
         int cumulativeWeight = 0;
@@ -31,5 +31,36 @@ public final class SurpriseSelector {
 
         throw new IllegalStateException(
                 "Surprise probabilities must cover all 100 tickets.");
+    }
+
+    /** Draw using Extreme probabilities only when the game is on Extreme. */
+    public SurpriseType draw(Difficulty difficulty) {
+        Objects.requireNonNull(difficulty, "difficulty");
+
+        if (!difficulty.hasCards()) {
+            return draw();
+        }
+
+        int ticket = random.nextInt(100);
+
+        if (ticket < 25) {
+            return SurpriseType.WIN_50_COINS;
+        }
+        if (ticket < 40) {
+            return SurpriseType.WIN_30_COINS;
+        }
+        if (ticket < 55) {
+            return SurpriseType.LOSE_30_COINS;
+        }
+        if (ticket < 70) {
+            return SurpriseType.MOVE_BACKWARD_THREE;
+        }
+        if (ticket < 80) {
+            return SurpriseType.LOSE_NEXT_TURN;
+        }
+        if (ticket < 90) {
+            return SurpriseType.RETURN_TO_CASTLE;
+        }
+        return SurpriseType.ULTRA_BOOST_ROLL;
     }
 }

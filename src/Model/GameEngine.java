@@ -466,7 +466,7 @@ public final class GameEngine {
                 break;
             }
 
-            SurpriseType type = surpriseSelector.draw();
+            SurpriseType type = surpriseSelector.draw(state.difficulty());
 
             Player landingOwner = state.players().get(piece.ownerIndex());
 
@@ -768,6 +768,7 @@ public final class GameEngine {
                                     .get(victim.ownerIndex())
                                     .name()
                             + "!");
+
         }
 
         Position protection =
@@ -978,4 +979,3 @@ public final class GameEngine {
         }
     }
 }
-
