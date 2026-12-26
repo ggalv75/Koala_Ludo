@@ -1,6 +1,8 @@
 package View;
 
 import static org.junit.jupiter.api.Assertions.*;
+import Model.ExtremeCard;
+import Model.ExtremeEconomy;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
@@ -26,7 +28,7 @@ class RulesDialogContentTest {
         return String.join("\n", components(cards, JTextPane.class).stream().map(JTextPane::getText).toList());
     }
 
-    /** Verify all three levels are visible and that the existing rules were retained. */
+    /** Verify all four levels are visible and that the original 28 rules were retained. */
     @Test
     void allLevelsHaveSectionsAndAllRules() throws Exception {
         JPanel cards = cards();
@@ -35,7 +37,15 @@ class RulesDialogContentTest {
         assertTrue(labels.contains("רמה קלה"));
         assertTrue(labels.contains("תוספות – רמה בינונית"));
         assertTrue(labels.contains("תוספות – רמה קשה"));
-        assertEquals(28, components(cards, JTextPane.class).size());
+        assertTrue(labels.contains("תוספות – רמת Extreme"));
+        assertTrue(labels.contains("חנות הקלפים – שמונת הקלפים"));
+        assertEquals(28 + 8 + ExtremeCard.values().length, components(cards, JTextPane.class).size());
+        int originalCount = 0;
+        for (Component child : cards.getComponents()) {
+            if ("rules-extreme-heading".equals(child.getName())) break;
+            if (child instanceof Container c) originalCount += components(c, JTextPane.class).size();
+        }
+        assertEquals(28, originalCount);
         String displayed = text(cards);
         assertTrue(displayed.contains("4 משבצות הגנה ובבינונית 8"));
         assertTrue(displayed.contains("4 עם Boost 3 נותן 8 צעדים"));
@@ -123,6 +133,58 @@ class RulesDialogContentTest {
         assertTrue(displayed.contains("כל חוקי השאלות וההפתעות של הרמה הבינונית חלים גם כאן"));
         assertTrue(displayed.contains("משבצת הפתעה מוגנת מאכילה"));
         assertTrue(displayed.contains("ההשפעה שייכת לבעל הכלי שנחת עליה"));
+    }
+
+    @Test
+    void extremeBoardAndJumpsAreExplained() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("שני נחשים ושני סולמות"));
+        assertTrue(displayed.contains("מעבר מעל הכניסה אינו מפעיל קפיצה"));
+        assertTrue(displayed.contains("אם חסימת יריב נמצאת בדרך או ביעד"));
+        assertTrue(displayed.contains("למעט השינויים המפורטים כאן"));
+    }
+
+    @Test
+    void extremeEconomyAndVictoryAreExplained() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains(ExtremeEconomy.STARTING_BALANCE + " מטבעות"));
+        assertTrue(displayed.contains("20 מטבעות בשאלה קלה, 35 בבינונית ו־50 בקשה"));
+        assertTrue(displayed.contains("30 מטבעות פעם אחת במהלך"));
+        assertTrue(displayed.contains("50 מטבעות פעם אחת"));
+        assertTrue(displayed.contains("אין חובות או יתרה שלילית"));
+        assertTrue(displayed.contains("ללא קשר ליתרת המטבעות"));
+    }
+
+    @Test
+    void extremeSurpriseProbabilitiesAreExplained() throws Exception {
+        String displayed = text(cards());
+        for (String outcome : List.of("50 מטבעות (25%)", "30 מטבעות (15%)",
+                "קנס של עד 30 מטבעות (15%)", "שלושה צעדים לאחור (15%)",
+                "הפסד תור לפי חוק ה־6 (10%)", "חזרה לטירה (10%)",
+                "הטלת UltraBoost מיוחדת בכפוף לנעילה (10%)")) {
+            assertTrue(displayed.contains(outcome), outcome);
+        }
+    }
+
+    @Test
+    void allEightCardNamesAndPricesComeFromModel() throws Exception {
+        List<String> labels = components(cards(), JLabel.class).stream().map(JLabel::getText).toList();
+        for (ExtremeCard card : ExtremeCard.values()) {
+            assertTrue(labels.contains(card.displayName() + " · " + card.price() + " מטבעות"), card.name());
+        }
+        assertEquals(100, ExtremeCard.BASE_EXIT.price());
+    }
+
+    @Test
+    void extremePurchaseLimitsAndCardDurationsAreExplained() throws Exception {
+        String displayed = text(cards());
+        for (String rule : List.of("קלף אחד בלבד בכל תור מלא", "אחרי הטלה ולפני בחירת כלי",
+                "רכישה שנדחתה אינה מחייבת כסף", "עד תחילת התור הבא שלכם",
+                "בתור הבא שבו הוא מטיל בפועל", "מספר הצעדים אינו מוכפל",
+                "שאלה טבעית בשרשרת מספיקה", "ללא צורך ב־6", "התוצאה השנייה מחייבת",
+                "האפקט פוקע בהעברת התור")) {
+            assertTrue(displayed.contains(rule), rule);
+        }
     }
 
     /** Collect descendants of a given Swing component type. */

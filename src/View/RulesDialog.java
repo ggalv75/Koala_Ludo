@@ -1,5 +1,7 @@
 
 package View;
+import Model.ExtremeCard;
+import Model.ExtremeEconomy;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicScrollBarUI;
@@ -66,6 +68,42 @@ public final class RulesDialog {
         {"השאלות, ההפתעות והתורות ברמה הקשה", "כל חוקי השאלות וההפתעות של הרמה הבינונית חלים גם כאן, כולל הטלת UltraBoost מיוחדת, שלוש שישיות ברצף וביטול ההטלה הנוספת בלבד אם הפסד תור התקבל בעקבות 6."}
     };
 
+    // Extreme extends Hard. These exceptions apply only to the fourth difficulty.
+    private static final String EXTREME_HEADING = "תוספות – רמת Extreme";
+    private static final String[][] EXTREME_RULES = {
+        {"הלוח ברמת Extreme", "הרמה הרביעית מבוססת על לוח הרמה הקשה בגודל 19×19. חלים חוקי התנועה, השאלות וה־UltraBoost של הרמה הקשה, למעט השינויים המפורטים כאן. בלוח שני נחשים ושני סולמות, בנוסף למשבצות המיוחדות הרגילות."},
+        {"נחשים וסולמות", "נחיתה על תחילת סולם מקדמת את הכלי אל קצה הסולם; נחיתה על ראש נחש מחזירה אותו אל זנב הנחש. מעבר מעל הכניסה אינו מפעיל קפיצה. אכילה חוקית מתבצעת בכניסה וביעד."},
+        {"מתי קפיצה אינה מתבצעת", "אם חסימת יריב נמצאת בדרך או ביעד, אם ביעד יש כלי יריב מוגן באפוד, או אם היעד אינו נגיש במסלול הכלי – הכלי נשאר בכניסה. רק נחיתה חדשה יכולה להפעיל את הקפיצה שוב."},
+        {"מטבעות ויתרה", "כל שחקן מתחיל עם " + ExtremeEconomy.STARTING_BALANCE + " מטבעות. רכישה דורשת יתרה מספקת; קנס מפחית לכל היותר את מה שיש. אין חובות או יתרה שלילית. במשחק חדש היתרה מתאפסת ליתרת הפתיחה."},
+        {"איך מרוויחים מטבעות?", "תשובה נכונה: 20 מטבעות בשאלה קלה, 35 בבינונית ו־50 בקשה. תשובה שגויה אינה מזכה במטבעות. אכילה: 30 מטבעות פעם אחת במהלך, גם אם נאכלו מספר כלים בשרשרת. הגעה של כלי למשבצת הסיום: 50 מטבעות פעם אחת."},
+        {"הפתעות ברמת Extreme", "במקום הגרלת ההפתעות של הרמות הקודמות: 50 מטבעות (25%), 30 מטבעות (15%), קנס של עד 30 מטבעות (15%), שלושה צעדים לאחור (15%), הפסד תור לפי חוק ה־6 (10%), חזרה לטירה (10%) או הטלת UltraBoost מיוחדת בכפוף לנעילה (10%)."},
+        {"רכישה בחנות", "ניתן לרכוש קלף אחד בלבד בכל תור מלא, כולל כל ההטלות הנוספות. לפני ההטלה הראשונה ניתן לרכוש את כל הקלפים מלבד תנועה מדויקת, שאותה רוכשים אחרי הטלה ולפני בחירת כלי. הקלף מופעל מיד, בהתאם לתנאיו. בזמן פתרון אירוע אין רכישה. אין כפל אפקט זהה על אותה מטרה או בחירת יריב שסיים. רכישה שנדחתה אינה מחייבת כסף ואינה מנצלת את מכסת הרכישה."},
+        {"סיום ותוצאה", "מטרת המשחק נשארת להכניס את ארבעת הכלים לסיום. הדירוג נקבע לפי סדר הסיום, ללא קשר ליתרת המטבעות. גם שחקן שנותר עם אפס מטבעות יכול להמשיך לשחק ולנצח."}
+    };
+
+    /** Use the shop's enum for both names and prices, avoiding a second price list. */
+    private static String[][] extremeCardRules() {
+        return java.util.Arrays.stream(ExtremeCard.values())
+                .map(card -> new String[] {
+                    card.displayName() + " · " + card.price() + " מטבעות",
+                    extremeCardExplanation(card)
+                }).toArray(String[][]::new);
+    }
+
+    /** Each card's timing, target and expiry follow the agreed Extreme rules. */
+    private static String extremeCardExplanation(ExtremeCard card) {
+        return switch (card) {
+            case EXACT_MOVE -> "אחרי הטלה ולפני בחירת כלי, בוחרים כלי שלכם שיש לו מהלך חוקי במרחק חיובי ומוסיפים צעד אחד או שניים. לאחר הרכישה רק המהלך החדש של הכלי הנבחר זמין. לא ניתן לעקוף חסימה, לחרוג מהסיום או לצאת מהטירה באמצעות הקלף. תוצאת הקובייה המקורית נשמרת.";
+            case SHIELD -> "בוחרים כלי שלכם במסלול המשותף. יריבים אינם יכולים לאכול אותו אך יכולים לעבור מעליו. האפוד אינו מונע נחש, שאלה או הפתעה. תוקף: עד תחילת התור הבא שלכם, גם אם תדלגו עליו.";
+            case DICE_LOCK -> "בוחרים יריב פעיל. בתור הבא שבו הוא מטיל בפועל, הוא מטיל רק את קוביית הצעדים ללא מכפיל, גם בהטלות נוספות ובהטלה מיוחדת. הזכאות ליציאה בשישייה ולהטלה נוספת נשמרת.";
+            case DOUBLE_REWARD -> "תשובה נכונה לשאלה הראשונה בתור שלכם מעניקה 40, 70 או 100 מטבעות לפי הקושי. מספר הצעדים אינו מוכפל, ואין כפל לתגמולים אחרים. תשובה שגויה או סיום התור ללא שאלה מבטלים את האפקט ללא החזר.";
+            case MANDATORY_QUESTION -> "בוחרים יריב פעיל. בנחיתה הראשונה שלו במסלול המשותף בתורו הבא, הוא חייב לענות על שאלה. שאלה טבעית בשרשרת מספיקה; אחרת מוצגת שאלה בינונית בסוף השרשרת: תשובה נכונה מזכה ב־35 מטבעות ושני צעדים קדימה; טעות מחזירה שני צעדים. אם הכלי חזר לטירה או סיים, או אם לא הייתה נחיתה מתאימה עד סוף התור, החובה מתבטלת.";
+            case BASE_EXIT -> "לפני ההטלה הראשונה בוחרים כלי בטירה ומוציאים אותו למשבצת ההתחלה ללא צורך ב־6, ללא אכילה וללא אירוע נחיתה. היציאה אפשרית רק אם אין חסימת יריב בהתחלה. לאחר מכן מטילים כרגיל, ואפשר להזיז גם את הכלי שיצא. חסימה של הכלים שלכם אינה מונעת רכישה.";
+            case CONDITIONAL_REROLL -> "בהטלה הראשונה בלבד, אם בקוביית הצעדים התקבל 1 או 2, מטילים אותה שוב פעם אחת. התוצאה השנייה מחייבת, גם אם היא נמוכה יותר; המכפיל נשאר ללא שינוי. אם התקבל מספר אחר בהטלה הראשונה, הקלף פוקע ללא החזר.";
+            case SNAKE_IMMUNITY -> "במשך התור המלא הנוכחי, כולל הטלות נוספות, הכלים שלכם אינם יורדים בנחש לאחר נחיתה על ראשו. אכילה חוקית בכניסה עדיין מתבצעת והסולמות פועלים כרגיל. האפקט פוקע בהעברת התור.";
+        };
+    }
+
     private RulesDialog() {}
 
     /** Open the custom rules dialog. */
@@ -96,7 +134,7 @@ public final class RulesDialog {
         headerText.setOpaque(false);
         headerText.setLayout(new BoxLayout(headerText, BoxLayout.Y_AXIS));
         JLabel title = rightLabel("חוקי המשחק", 21, true, TEXT);
-        JLabel subtitle = rightLabel("רמה קלה, בינונית וקשה · חוקי בסיס ותוספות", 13, false, MUTED);
+        JLabel subtitle = rightLabel("רמה קלה, בינונית, קשה ו־Extreme · חוקי בסיס ותוספות", 13, false, MUTED);
         title.setAlignmentX(Component.RIGHT_ALIGNMENT);
         subtitle.setAlignmentX(Component.RIGHT_ALIGNMENT);
         headerText.add(title);
@@ -232,12 +270,18 @@ public final class RulesDialog {
         cards.add(Box.createVerticalStrut(15));
         addRuleSection(cards, "תוספות – רמה קשה", HARD_RULES,
                 RULES.length + EASY_RULES.length + MEDIUM_RULES.length + 1);
+        int next = RULES.length + EASY_RULES.length + MEDIUM_RULES.length + HARD_RULES.length + 1;
+        cards.add(Box.createVerticalStrut(15));
+        addRuleSection(cards, EXTREME_HEADING, EXTREME_RULES, next);
+        cards.add(Box.createVerticalStrut(15));
+        addRuleSection(cards, "חנות הקלפים – שמונת הקלפים", extremeCardRules(), next + EXTREME_RULES.length);
         return cards;
     }
 
     /** Add a named difficulty section without changing the existing card design. */
     private static void addRuleSection(JPanel cards, String heading, String[][] rules, int firstNumber) {
         JLabel section = rightLabel(heading, 16, true, TEXT);
+        if (EXTREME_HEADING.equals(heading)) section.setName("rules-extreme-heading");
         section.setAlignmentX(Component.CENTER_ALIGNMENT);
         section.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
         cards.add(section);
