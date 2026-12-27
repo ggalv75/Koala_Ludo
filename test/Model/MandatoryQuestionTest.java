@@ -76,7 +76,60 @@ class MandatoryQuestionTest {
         ExtremeTestSupport.answer(engine, questions, true);
         assertEquals(30, engine.state().piece(0).step());
     }
+    @Test
+    @DisplayName("A question bought through the shop is asked on the rival's next shared-track landing")
+    void shopPurchaseTriggersMandatoryQuestionForTheRival() throws IOException {
+        GameEngine engine = ExtremeTestSupport.engine(
+                ExtremeTestSupport.plainBoard(), 2, 3, 2, 3, 2);
+        GameState state = engine.state();
+        Piece dorPiece = state.piecesOf(state.players().get(DOR)).get(0);
+        dorPiece.moveTo(20);
 
+        engine.configureQuestions(
+                new QuestionService(questions),
+                square -> Optional.empty());
+
+        List<QuestionLevel> asked = new ArrayList<>();
+        engine.addListener(new GameListener() {
+            @Override
+            public void onQuestionRequested(Question question, int pieceId) {
+                asked.add(question.level());
+            }
+        });
+
+        ExtremeCardShop.Snapshot shop = engine.cardShop();
+        ExtremeCardShop.Offer offer = shop.offers().stream()
+                .filter(item -> item.card() == ExtremeCard.MANDATORY_QUESTION)
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(offer.available(), offer.reason());
+
+        ExtremeCardShop.PurchaseResult result = engine.buyCard(
+                new ExtremeCardShop.PurchaseRequest(
+                        shop.turnId(), shop.playerIndex(),
+                        ExtremeCard.MANDATORY_QUESTION, "player:" + DOR));
+
+        assertTrue(result.successful(), result.message());
+        assertEquals(60, engine.coinsOf(state.players().get(GAL)));
+        assertTrue(state.cardTurn().owesQuestion(DOR));
+
+        engine.rollDice(); // Gal has no movable pieces; the turn passes.
+        assertEquals(DOR, state.currentPlayerIndex());
+
+        engine.rollDice();
+        assertTrue(engine.movePiece(dorPiece.id()));
+
+        assertEquals(List.of(QuestionLevel.MEDIUM), asked);
+        assertFalse(state.cardTurn().owesQuestion(DOR));
+        assertEquals(DOR, state.currentPlayerIndex());
+
+        ExtremeTestSupport.answer(engine, questions, true);
+
+        assertEquals(25, dorPiece.step());
+        assertEquals(135, engine.coinsOf(state.players().get(DOR)));
+        assertEquals(GAL, state.currentPlayerIndex());
+    }
     @Test
     @DisplayName("P. 5: a question later in the chain settles the card too")
     void questionLaterInTheChainSettlesTheCard() {

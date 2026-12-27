@@ -89,7 +89,38 @@ final class CardTurnRules {
         state.log("הקוביות של " + rival.name() + " יינעלו בתור הבא");
         return true;
     }
+    /** Active rivals who can receive a mandatory question before the first throw. */
+    static List<Player> mandatoryQuestionTargets(GameState state) {
+        if (windowOf(state) != CardWindow.BEFORE_FIRST_THROW) {
+            return List.of();
+        }
 
+        return state.players().stream()
+                .filter(player -> player.index() != state.currentPlayerIndex())
+                .filter(player -> !player.isFinished())
+                .filter(player -> !state.cardTurn().owesQuestion(player.index()))
+                .toList();
+    }
+
+    /** Revalidate and assign the mandatory question to one eligible rival. */
+    static boolean assignMandatoryQuestion(GameState state, int playerIndex) {
+        if (windowOf(state) != CardWindow.BEFORE_FIRST_THROW
+                || playerIndex < 0
+                || playerIndex >= state.players().size()) {
+            return false;
+        }
+
+        Player target = state.players().get(playerIndex);
+        if (target.index() == state.currentPlayerIndex()
+                || target.isFinished()
+                || state.cardTurn().owesQuestion(playerIndex)) {
+            return false;
+        }
+
+        state.cardTurn().addOwedQuestion(playerIndex);
+        state.log("שאלת חובה הוטלה על " + target.name() + " בתור הבא");
+        return true;
+    }
     /**
      * Exact move: adds one or two steps to a legal move of the chosen piece. Buying the card is also
      * the choice of the piece, so the longer move becomes the only legal one and the player cannot lose
