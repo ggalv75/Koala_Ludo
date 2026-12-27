@@ -235,6 +235,7 @@ public final class GameEngine {
             return;
         }
 
+        state.clearDisplayedTrackStepsOverride();
         state.setFeedbackMessage(null);
 
         Player player = state.currentPlayer();

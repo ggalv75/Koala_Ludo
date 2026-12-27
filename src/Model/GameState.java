@@ -28,7 +28,7 @@ public final class GameState {
     private final Deque<String> log = new ArrayDeque<>();
     private GameResult result;
     private String feedbackMessage;
-
+    private Integer displayedTrackStepsOverride;
     private Question activeQuestion;
     private Integer questionPieceId;
     private QuestionService.AnswerResult pendingQuestionResult;
@@ -88,6 +88,18 @@ public final class GameState {
     /** Return the last actual die result, including between turns. */
     public DiceRoll latestRoll() { return latestRoll; }
     /** Return the current phase of the game turn. */
+    /** Whether Exact Move currently overrides the displayed track distance. */
+    public boolean hasDisplayedTrackStepsOverride() {
+        return displayedTrackStepsOverride != null;
+    }
+
+    /** Track distance for the UI, including an active Exact Move selection. */
+    public int displayedTrackSteps() {
+        if (displayedTrackStepsOverride != null) {
+            return displayedTrackStepsOverride;
+        }
+        return latestRoll == null ? 0 : latestRoll.trackSteps();
+    }
     public Phase phase() { return phase; }
     /** Return the immutable set of currently available moves. */
     public List<Move> legalMoves() { return legalMoves; }
@@ -194,6 +206,18 @@ public final class GameState {
     void setLastRoll(DiceRoll roll) {
         this.lastRoll = roll;
         if (roll != null) this.latestRoll = roll;
+    }
+    /** Show the selected extended distance without changing the dice result. */
+    void setDisplayedTrackStepsOverride(int steps) {
+        if (steps < 0) {
+            throw new IllegalArgumentException("Displayed track steps cannot be negative");
+        }
+        displayedTrackStepsOverride = steps;
+    }
+
+    /** Clear the Exact Move display after the move or before another roll. */
+    void clearDisplayedTrackStepsOverride() {
+        displayedTrackStepsOverride = null;
     }
     /** Change the active phase of the game. */
     void setPhase(Phase phase) { this.phase = phase; }
