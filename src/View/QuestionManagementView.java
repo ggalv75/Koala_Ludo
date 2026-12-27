@@ -70,8 +70,9 @@ public class QuestionManagementView extends JPanel {
     };
     private final JTextField topic = detailField();
     private final JTextArea question = new JTextArea(5, 24);
-    private final JTextField[] options = {
-        detailField(), detailField(), detailField(), detailField()
+    private final JTextArea[] options = {
+        new JTextArea(3, 24), new JTextArea(3, 24),
+        new JTextArea(3, 24), new JTextArea(3, 24)
     };
     private final JComboBox<QuestionLevel> level = new JComboBox<>(QuestionLevel.values());
     private final JComboBox<String> correct = new JComboBox<>(
@@ -154,7 +155,7 @@ public class QuestionManagementView extends JPanel {
                     lastHeight = height;
                     // Preserve room for the editor on shorter screens. The divider
                     // is still draggable and is only adjusted when the screen resizes.
-                    int preferredList = Math.min((int) (height * 0.37), height - 450 - getDividerSize());
+                    int preferredList = Math.min((int) (height * 0.37), height - 530 - getDividerSize());
                     setDividerLocation(Math.max(112, preferredList));
                 }
                 super.doLayout();
@@ -317,9 +318,28 @@ public class QuestionManagementView extends JPanel {
         formField(fields, 0, 1, 1, "רמת קושי", level);
         formField(fields, 1, 0, 2, "נוסח השאלה", questionPane);
         for (int i = 0; i < options.length; i++) {
-            options[i].setName("option" + i);
-            styleTextField(options[i]);
-            formField(fields, 2 + i / 2, i % 2, 1, "תשובה " + (i + 1), options[i]);
+            JTextArea answer = options[i];
+            answer.setName("option" + i);
+            styleTextComponent(answer);
+            answer.setLineWrap(true);
+            answer.setWrapStyleWord(true);
+            answer.setMargin(new Insets(5, 9, 5, 9));
+            trackTextDirection(answer);
+            // Soft wrapping changes only how text is displayed, never the saved answer.
+            answer.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
+                    Set.of(AWTKeyStroke.getAWTKeyStroke("TAB")));
+            answer.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS,
+                    Set.of(AWTKeyStroke.getAWTKeyStroke("shift TAB")));
+            JScrollPane answerPane = new JScrollPane(answer,
+                    ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                    ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+            answerPane.setBorder(BorderFactory.createLineBorder(Theme.KOALA_BORDER));
+            answerPane.getViewport().setBackground(Color.WHITE);
+            int answerHeight = answer.getPreferredScrollableViewportSize().height + 2;
+            answerPane.setPreferredSize(new Dimension(300, answerHeight));
+            answerPane.setMinimumSize(new Dimension(0, answerHeight));
+            styleScrollPane(answerPane, 18);
+            formField(fields, 2 + i / 2, i % 2, 1, "תשובה " + (i + 1), answerPane);
         }
         // Extra space goes below the controls, not between them.
         GridBagConstraints filler = new GridBagConstraints();
@@ -771,7 +791,7 @@ public class QuestionManagementView extends JPanel {
         });
         topic.setEditable(editing);
         question.setEditable(editing);
-        for (JTextField field : options) field.setEditable(editing);
+        for (JTextArea field : options) field.setEditable(editing);
         level.setEnabled(editing);
         correct.setEnabled(editing);
         save.setEnabled(editing);
@@ -794,7 +814,7 @@ public class QuestionManagementView extends JPanel {
     private void clearForm() {
         topic.setText("");
         question.setText("");
-        for (JTextField field : options) field.setText("");
+        for (JTextArea field : options) field.setText("");
         level.setSelectedIndex(-1);
         correct.setSelectedIndex(-1);
     }
@@ -834,7 +854,7 @@ public class QuestionManagementView extends JPanel {
     private void saveForm() {
         if (mode == Mode.VIEW) return;
         List<String> answers = new ArrayList<>();
-        for (JTextField field : options) answers.add(field.getText().strip());
+        for (JTextArea field : options) answers.add(field.getText().strip());
         String t = topic.getText().strip();
         String q = question.getText().strip();
         QuestionLevel difficulty = (QuestionLevel) level.getSelectedItem();

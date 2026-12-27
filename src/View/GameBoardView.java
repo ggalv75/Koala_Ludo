@@ -522,11 +522,13 @@ public final class GameBoardView extends JPanel implements GameListener {
         side.add(fullWidth(surpriseCard,100));
         side.add(Box.createVerticalStrut(10));
         playersCard = roundedPanel(new BorderLayout(0,8),new Color(255,254,250),Theme.KOALA_BORDER);
+        playersCard.setName("board-players-card");
         JLabel playersTitle = Theme.label("שחקנים",16,true);
         playersTitle.setForeground(Theme.KOALA_TEXT);
         playersTitle.setHorizontalAlignment(SwingConstants.RIGHT);
         playersCard.add(playersTitle,BorderLayout.NORTH);
         playersList.setOpaque(false);
+        playersList.setName("board-players-list");
         playersList.setBorder(BorderFactory.createEmptyBorder(0,10,0,10));
         playersCard.add(playersList,BorderLayout.CENTER);
         side.add(fullWidth(playersCard,150));
@@ -903,6 +905,10 @@ public final class GameBoardView extends JPanel implements GameListener {
     /** Rebuilds player rows with current-turn highlighting, ranks and finish progress. */
     private void updatePlayers(GameState state) {
         playersList.removeAll();
+        boolean extreme = state.difficulty().hasCards();
+        // Only Extreme needs variable-height rows for the visible card names.
+        playersList.setLayout(extreme ? new BoxLayout(playersList, BoxLayout.Y_AXIS)
+                : new GridLayout(0, 1, 0, 6));
         for (Player player : state.players()) {
             boolean active = player == state.currentPlayer();
             JPanel row = roundedPanel(new BorderLayout(0,3),active ? Theme.softColorOf(player.color()) : Theme.KOALA_ROW_BACKGROUND,active ? Theme.colorOf(player.color()) : Theme.KOALA_BORDER);
@@ -943,15 +949,33 @@ public final class GameBoardView extends JPanel implements GameListener {
             shiftedRow.setOpaque(false);
             shiftedRow.setBorder(BorderFactory.createEmptyBorder(0,5,0,5));
             shiftedRow.add(row,BorderLayout.CENTER);
+            if (extreme) {
+                int preferredHeight = Math.max(59, shiftedRow.getPreferredSize().height);
+                shiftedRow.setAlignmentX(Component.CENTER_ALIGNMENT);
+                shiftedRow.setMinimumSize(new Dimension(0, preferredHeight));
+                shiftedRow.setPreferredSize(new Dimension(0, preferredHeight));
+                shiftedRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, preferredHeight));
+                if (playersList.getComponentCount() > 0) playersList.add(Box.createVerticalStrut(6));
+            }
             playersList.add(shiftedRow);
         }
-        int rowHeight = state.difficulty().hasCards() ? 65 : 43;
+        int rowHeight = extreme ? 65 : 43;
         int height = 52 + state.players().size() * rowHeight;
+        if (extreme) {
+            ((BoxLayout) playersList.getLayout()).invalidateLayout(playersList);
+            height = Math.max(height, playersCard.getLayout().preferredLayoutSize(playersCard).height);
+        }
         playersCard.setMinimumSize(new Dimension(0,height));
         playersCard.setPreferredSize(new Dimension(320,height));
         playersCard.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
         playersCard.revalidate();
         playersList.revalidate();
+        if (extreme && playersCard.getParent() instanceof JPanel sidebarContent
+                && sidebarContent.getLayout() instanceof BoxLayout sidebarLayout) {
+            // Refresh the entire scrollable sidebar's cached heights when effects appear or expire.
+            sidebarLayout.invalidateLayout(sidebarContent);
+            sidebarContent.revalidate();
+        }
         playersList.repaint();
     }
 
@@ -1014,44 +1038,54 @@ public final class GameBoardView extends JPanel implements GameListener {
         canvas.stopEffects();
     }
     
-    /** Displays the current balance and active card effects. */
+    /** Displays the balance and every active card name directly, without hover popups. */
     private JComponent createExtremePlayerInfo(Player player) {
-        JPanel panel = new JPanel(new BorderLayout(4, 0));
+        JPanel panel = new JPanel(new BorderLayout(0, 3));
         panel.setOpaque(false);
 
         JLabel balance = Theme.label(coinsOf.applyAsInt(player) + " מטבעות", 12, true);
-
         balance.setName("coin-balance-" + player.index());
         balance.setForeground(new Color(145, 105, 25));
         balance.setHorizontalAlignment(SwingConstants.RIGHT);
-
-        panel.add(balance, BorderLayout.EAST);
+        panel.add(balance, BorderLayout.NORTH);
 
         Set<ExtremeCard> activeCards = cardsOn.apply(player);
-
         if (!activeCards.isEmpty()) {
-            String shield = activeCards.contains(ExtremeCard.SHIELD)
-                    ? displayedState.piecesOf(player).stream().filter(displayedState::isShielded)
-                            .map(piece -> "אפוד לכלי " + piece.number()).findFirst().orElse("")
-                    : "";
-            String summary = "קלפים פעילים: " + activeCards.size();
-            if (!shield.isEmpty()) {
-                summary = shield + (activeCards.size() > 1 ? " (+" + (activeCards.size() - 1) + ")" : "");
+            List<String> names = new ArrayList<>();
+            // Use the enum order so the list stays stable across state refreshes.
+            for (ExtremeCard card : ExtremeCard.values()) {
+                if (!activeCards.contains(card)) continue;
+                String name = card.displayName();
+                if (card == ExtremeCard.SHIELD) {
+                    String pieces = displayedState.piecesOf(player).stream()
+                            .filter(displayedState::isShielded)
+                            .map(piece -> Integer.toString(piece.number()))
+                            .collect(java.util.stream.Collectors.joining(", "));
+                    if (!pieces.isEmpty()) name += " (כלי " + pieces + ")";
+                }
+                names.add(name);
             }
-            JLabel effects = Theme.label(summary, 11, false);
 
+            String summary = names.size() == 1
+                    ? "קלף פעיל: " + names.get(0)
+                    : "<html><div dir='rtl' align='right'>קלפים פעילים:<br>"
+                            + String.join("<br>", names) + "</div></html>";
+            JLabel effects = Theme.label(summary, 12, true);
             effects.setName("active-cards-" + player.index());
             effects.setForeground(Theme.KOALA_PRIMARY_DARK);
-
-            String description = activeCards.stream()
-                    .map(ExtremeCard::displayName)
-                    .sorted()
-                    .collect(java.util.stream.Collectors.joining(", "));
-
-            if (!shield.isEmpty()) description += " · " + shield + " עד תחילת התור הבא";
-            effects.setToolTipText(description);
-
-            panel.add(effects, BorderLayout.WEST);
+            effects.setHorizontalAlignment(SwingConstants.RIGHT);
+            effects.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+            effects.getAccessibleContext().setAccessibleName("קלפים פעילים: " + String.join(", ", names));
+            // Keep the usual compact player row when one card fits beside the balance.
+            if (names.size() == 1
+                    && balance.getPreferredSize().width + effects.getPreferredSize().width + 6 <= 230) {
+                panel.setLayout(new BorderLayout(6, 0));
+                panel.remove(balance);
+                panel.add(balance, BorderLayout.EAST);
+                panel.add(effects, BorderLayout.WEST);
+            } else {
+                panel.add(effects, BorderLayout.CENTER);
+            }
         }
 
         return panel;
