@@ -473,14 +473,62 @@ class GameBoardViewTest {
                     "active-cards-" + player.index()
             );
 
-            assertNotNull(effects.getToolTipText());
-
-            assertTrue(
-                    effects.getToolTipText().contains(
-                            ExtremeCard.SNAKE_IMMUNITY.displayName()
-                    )
-            );
+            assertTrue(effects.getText().contains(ExtremeCard.SNAKE_IMMUNITY.displayName()));
+            assertNull(effects.getToolTipText(), "The active card must be readable without hovering");
         });
+    }
+
+    /** Multiple effects remain visible at the minimum window size, without tooltips. */
+    @Test
+    void severalActiveCardsShowTheirNamesWithoutClipping() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            disposeBoard();
+            engine = new GameEngine(Difficulty.EXTREME,
+                    List.of("דור", "גל", "עומר", "דיאנה"),
+                    java.util.Arrays.asList(PlayerColor.values()));
+            var effects = java.util.EnumSet.of(ExtremeCard.SHIELD, ExtremeCard.DICE_LOCK,
+                    ExtremeCard.MANDATORY_QUESTION, ExtremeCard.DOUBLE_REWARD,
+                    ExtremeCard.CONDITIONAL_REROLL, ExtremeCard.SNAKE_IMMUNITY);
+            view = new GameBoardView(elapsedSeconds::get, () -> {}, id -> {}, () -> {},
+                    GameSounds.silent(), () -> {}, engine::coinsOf,
+                    player -> player.index() == 0 ? effects : java.util.Set.of());
+            view.applyComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+            view.setSize(984, 681);
+            view.onStateChanged(engine.state());
+            layoutTree(view);
+            layoutTree(view);
+            JLabel label = findLabel("active-cards-0");
+            for (ExtremeCard card : effects) {
+                assertTrue(label.getText().contains(card.displayName()), card.displayName());
+            }
+            assertNull(label.getToolTipText());
+            assertTrue(label.getHeight() >= label.getPreferredSize().height,
+                    "All card names must fit vertically");
+            assertTrue(label.getWidth() >= label.getPreferredSize().width,
+                    "All card names must fit horizontally");
+            var players = findComponents(view, javax.swing.JPanel.class).stream()
+                    .filter(panel -> "board-players-list".equals(panel.getName())).findFirst().orElseThrow();
+            var lastBalance = findLabel("coin-balance-3");
+            assertTrue(new java.awt.Rectangle(0, 0, players.getWidth(), players.getHeight())
+                    .contains(SwingUtilities.convertRectangle(lastBalance.getParent(), lastBalance.getBounds(), players)),
+                    "The scrollable player section must contain the last player too");
+            assertTrue(new java.awt.Rectangle(0, 0, players.getWidth(), players.getHeight())
+                    .contains(SwingUtilities.convertRectangle(label.getParent(), label.getBounds(), players)),
+                    "The player list must contain the entire effect label");
+            assertTrue(findComponents(view, JLabel.class).stream()
+                    .noneMatch(l -> "active-cards-1".equals(l.getName())));
+            effects.clear();
+            view.onStateChanged(engine.state());
+            assertTrue(findComponents(view, JLabel.class).stream()
+                    .noneMatch(l -> "active-cards-0".equals(l.getName())));
+        });
+    }
+
+    private static void layoutTree(Container container) {
+        container.doLayout();
+        for (Component child : container.getComponents()) {
+            if (child instanceof Container nested) layoutTree(nested);
+        }
     }
 
     /** A rejected repeated purchase must not change the displayed balance. */

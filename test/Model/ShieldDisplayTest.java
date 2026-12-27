@@ -41,8 +41,9 @@ class ShieldDisplayTest {
                 assertTrue(state.isShielded(state.piece(2)));
                 assertFalse(java.util.Arrays.equals(before, render(state)));
                 JLabel status = (JLabel) find(view, "active-cards-0");
-                assertEquals("אפוד לכלי 3", status.getText());
-                assertTrue(status.getToolTipText().contains(ExtremeCard.SHIELD.displayName()));
+                assertTrue(status.getText().contains(ExtremeCard.SHIELD.displayName()));
+                assertTrue(status.getText().contains("כלי 3"));
+                assertNull(status.getToolTipText());
                 assertEquals("40 מטבעות", ((JLabel) find(view, "coin-balance-0")).getText());
                 for (int i = 0; i < 4; i++) TurnManager.passTurn(state);
                 view.onStateChanged(state);

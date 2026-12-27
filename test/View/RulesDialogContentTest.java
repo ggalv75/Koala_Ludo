@@ -218,6 +218,18 @@ class RulesDialogContentTest {
         }
     }
 
+    @Test
+    void finalExactMoveAndMandatoryQuestionRulesMatchTheIntegratedCards() throws Exception {
+        String displayed = text(cards());
+        assertTrue(displayed.contains("ניתן לרכוש גם לאחר הטלה נוספת, אם עדיין לא נרכש קלף בתור"));
+        assertTrue(displayed.contains("רק המהלך החדש של הכלי הנבחר זמין"));
+        assertTrue(displayed.contains("תוצאת הקובייה המקורית נשמרת"));
+        assertTrue(displayed.contains("שאלה טבעית בשרשרת מספיקה"));
+        assertTrue(displayed.contains("35 מטבעות (70 אם כפל תגמול פעיל)"));
+        assertTrue(displayed.contains("בכפוף לחוקי התנועה והחסימות"));
+        assertTrue(displayed.contains("אם לא הייתה נחיתה מתאימה עד סוף התור"));
+    }
+
     /** Collect descendants of a given Swing component type. */
     private static <T extends Component> List<T> components(Container root, Class<T> type) {
         List<T> result = new ArrayList<>();

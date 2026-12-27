@@ -84,6 +84,64 @@ class QuestionManagementViewTest {
     }
 
     @Test
+    void longAnswersWrapAndRemainReadableInTheBundledBank() throws Exception {
+        var bank = Model.QuestionRepository.fromResources(new java.util.Random(1));
+        onEdt(() -> {
+            gateway.rows.clear();
+            for (var question : bank.findAll()) {
+                gateway.rows.add(new AdminQuestion(question.id(), new QuestionDraft(
+                        question.topic(), question.text(), question.options(), question.level(), 0)));
+            }
+            for (int[] dimensions : new int[][] {{1204, 801}, {984, 681}}) {
+                view = new QuestionManagementView(gateway, () -> {});
+                view.setSize(dimensions[0], dimensions[1]);
+                view.applyComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+                layoutTree(view);
+                layoutTree(view);
+                assertEquals(bank.findAll().size(), table().getRowCount());
+                for (int row = 0; row < table().getRowCount(); row++) {
+                    table().setRowSelectionInterval(row, row);
+                    layoutTree(view);
+                    layoutTree(view);
+                    int id = ((Number) table().getValueAt(row, 0)).intValue();
+                    var original = bank.findById(id).orElseThrow();
+                    for (int option = 0; option < 4; option++) {
+                        var field = named(javax.swing.JTextArea.class, "option" + option);
+                        assertEquals(original.options().get(option), field.getText());
+                        assertTrue(field.getLineWrap());
+                        assertTrue(field.getWrapStyleWord());
+                        assertNull(field.getToolTipText());
+                        var viewport = (javax.swing.JViewport) field.getParent();
+                        assertTrue(viewport.getExtentSize().height >= field.getPreferredSize().height,
+                                "Question " + id + ", answer " + (option + 1) + " does not fit");
+                    }
+                }
+            }
+        });
+    }
+
+    @Test
+    void editingWrappedAnswerPreservesFullText() throws Exception {
+        onEdt(() -> {
+            table().setRowSelectionInterval(0, 0);
+            click("עריכה");
+            String answer = "תשובה ארוכה במיוחד שנפרסת על פני מספר שורות בתצוגה מבלי לשנות את הטקסט שנשמר במאגר השאלות.";
+            field("option0").setText(answer);
+            click("שמירה");
+            assertEquals(answer, gateway.find(10).draft().options().get(0));
+            assertEquals(answer, field("option0").getText());
+            assertEquals(FIRST.options().subList(1, 4), gateway.find(10).draft().options().subList(1, 4));
+        });
+    }
+
+    private static void layoutTree(Container container) {
+        container.doLayout();
+        for (Component child : container.getComponents()) {
+            if (child instanceof Container nested) layoutTree(nested);
+        }
+    }
+
+    @Test
     @DisplayName("UT-D-03: enter add mode")
     void startsAddWithAnEmptyEditableForm() throws Exception {
         onEdt(() -> {
