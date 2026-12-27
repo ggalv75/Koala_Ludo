@@ -822,16 +822,27 @@ public final class GameBoardView extends JPanel implements GameListener {
         return column;
     }
 
-    /** FR-16: the step die result, and with a multiplier die also its value and the steps on the track. */
+    /** FR-16: show the dice result and, after Exact Move, its extended track distance. */
     private void showRollText(GameState state) {
         rollInfo.setText(rollText(state));
+
         DiceRoll shown = state.latestRoll();
         boolean multiplier = shown != null && shown.hasMultiplier();
+        boolean exactMove = state.hasDisplayedTrackStepsOverride();
+
         multiplierInfo.setVisible(multiplier);
-        trackStepsInfo.setVisible(multiplier);
-        if (!multiplier) return;
-        multiplierInfo.setText("קוביית " + shown.multiplierDie().displayName() + ": " + shown.multiplierValue());
-        trackStepsInfo.setText("צעדים במסלול: " + shown.trackSteps());
+        trackStepsInfo.setVisible(multiplier || exactMove);
+
+        if (multiplier) {
+            multiplierInfo.setText(
+                    "קוביית " + shown.multiplierDie().displayName()
+                            + ": " + shown.multiplierValue());
+        }
+
+        if (multiplier || exactMove) {
+            trackStepsInfo.setText(
+                    "צעדים במסלול: " + state.displayedTrackSteps());
+        }
     }
 
     /**
