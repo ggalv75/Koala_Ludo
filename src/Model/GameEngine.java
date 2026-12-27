@@ -410,7 +410,9 @@ public final class GameEngine {
             flushNotifications();
             return true;
         }
-        state.log("קוביית ההפתעה: " + roll + " - תנועה לאחור: " + steps);
+        // The log shows the distance after shortening, not only the rolled one.
+        state.log("קוביית ההפתעה: " + roll + " - "
+                + SurpriseMovement.describeBackward(actualMove.get(), steps));
         state.setFeedbackMessage(null);
         // Extreme: a shortened move triggers all effects of its actual landing square.
         apply(actualMove.get());
