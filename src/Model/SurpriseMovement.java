@@ -56,6 +56,18 @@ public final class SurpriseMovement {
     }
 
     /**
+     * Log text of a backward movement: the steps the piece really moves.
+     * A shield, a Double Block or the start square may shorten the movement,
+     * and then the planned distance is added in parentheses.
+     */
+    static String describeBackward(Move move, int plannedSteps) {
+        int actualSteps = Math.abs(move.steps());
+        return "תנועה לאחור: " + actualSteps
+                + (actualSteps == plannedSteps
+                        ? "" : " (במקום " + plannedSteps + ")");
+    }
+
+    /**
      * Calculate a direct move to the finish.
      * This surprise bypasses blocks and the exact-step requirement.
      */

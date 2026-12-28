@@ -3,6 +3,7 @@ package Model;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Selects a Strategy for a drawn surprise.
@@ -114,16 +115,28 @@ public final class SurpriseStrategies {
      * FR-42: move backward, respecting the start and opponent blocks.
      * Extreme: shorten forced backward movement when landing would
      * require capturing a shielded opponent.
+     * The name of the surprise already logs three steps, so only a
+     * different distance is added to the log.
      */
     public static final class MoveBackwardThreeStrategy
             implements SurpriseStrategy {
+
+        private static final int STEPS = 3;
 
         @Override
         public SurpriseResolution apply(
                 GameState state, int pieceId) {
 
-            return SurpriseResolution.movement(
-                    SurpriseMovement.backward(state, pieceId, 3));
+            Optional<Move> move =
+                    SurpriseMovement.backward(state, pieceId, STEPS);
+
+            if (move.isEmpty()) {
+                state.log("הכלי נשאר במקומו: אין יעד חוקי לאחור");
+            } else if (Math.abs(move.get().steps()) != STEPS) {
+                state.log(SurpriseMovement.describeBackward(move.get(), STEPS));
+            }
+
+            return SurpriseResolution.movement(move);
         }
     }
 
