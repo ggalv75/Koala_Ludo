@@ -342,13 +342,13 @@ public final class GameController {
 
 	/** Stop effects and open the final ranking screen. */
 	private void showResultsNow(GameResult result) {
-		if (boardView != null)
-			boardView.stopClock();
-		sounds.play(SoundEffect.GAME_OVER);
-		Dialogs.info(window.component(), "סיום המשחק", "המנצח/ת: " + result.winner().name());
-		leaveCurrentGame();
-		window.showScreen(new ResultsView(result, this::showMainMenu));
-		window.setCloseEnabled(true);
+	    if (boardView != null)
+	        boardView.stopClock();
+
+	    sounds.play(SoundEffect.GAME_OVER);
+	    leaveCurrentGame();
+	    window.showScreen(new ResultsView(result, this::showMainMenu));
+	    window.setCloseEnabled(true);
 	}
 
 	/** Dispose game views and remove their observers. */

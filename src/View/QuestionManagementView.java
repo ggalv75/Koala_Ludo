@@ -155,7 +155,7 @@ public class QuestionManagementView extends JPanel {
                     lastHeight = height;
                     // Preserve room for the editor on shorter screens. The divider
                     // is still draggable and is only adjusted when the screen resizes.
-                    int preferredList = Math.min((int) (height * 0.37), height - 530 - getDividerSize());
+                    int preferredList = (int) ((height - getDividerSize()) * 0.5);
                     setDividerLocation(Math.max(112, preferredList));
                 }
                 super.doLayout();
@@ -181,7 +181,7 @@ public class QuestionManagementView extends JPanel {
         content.setBorder(null);
         content.setDividerSize(10);
         content.setContinuousLayout(true);
-        content.setResizeWeight(0.28);
+        content.setResizeWeight(0.5);
         add(content, BorderLayout.CENTER);
         status.setFont(Theme.font(14, true));
         status.setOpaque(true);

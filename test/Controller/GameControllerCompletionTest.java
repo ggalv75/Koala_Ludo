@@ -160,7 +160,6 @@ class GameControllerCompletionTest {
             AbstractButton exit = findNamed(AbstractButton.class, "board-exit");
             assertTrue(exit.isEnabled());
             int pieceId = ControllerTestFixtures.prepareWinningMove(engine);
-            startDialogResponder();
             assertTrue(engine.movePiece(pieceId));
             assertEquals(GameState.Phase.GAME_OVER, engine.state().phase());
             assertFalse(exit.isEnabled());
@@ -171,7 +170,7 @@ class GameControllerCompletionTest {
             assertTrue(frame.isShowing());
             assertInstanceOf(GameBoardView.class, frame.getContentPane());
         });
-        awaitDialog();
+        waitForResults();
         SwingUtilities.invokeAndWait(() -> {
             assertInstanceOf(ResultsView.class, frame.getContentPane());
             assertEquals(JFrame.EXIT_ON_CLOSE, frame.getDefaultCloseOperation());
@@ -193,8 +192,6 @@ class GameControllerCompletionTest {
             int pieceId =
                     ControllerTestFixtures.prepareWinningMove(engine);
 
-            startDialogResponder();
-
             assertTrue(engine.movePiece(pieceId));
 
             assertEquals(GameState.Phase.GAME_OVER,
@@ -204,12 +201,9 @@ class GameControllerCompletionTest {
                     "יש להמתין לסיום האנימציה לפני החלפת המסך");
         });
 
-        awaitDialog();
+        waitForResults();
 
         SwingUtilities.invokeAndWait(() -> {
-            assertEquals("סיום המשחק", dialogTitle);
-            assertTrue(dialogText.contains("שחקן 1"));
-
             ResultsView results = assertInstanceOf(
                     ResultsView.class,
                     frame.getContentPane()
@@ -238,13 +232,12 @@ class GameControllerCompletionTest {
     void gameOverSoundPlaysOnceWhenResultsAppear() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             int pieceId = ControllerTestFixtures.prepareWinningMove(engine);
-            startDialogResponder();
             assertTrue(engine.movePiece(pieceId));
             assertFalse(playedSounds.contains(SoundEffect.GAME_OVER),
                     "the fanfare waits until the final animation ends");
         });
 
-        awaitDialog();
+        waitForResults();
 
         SwingUtilities.invokeAndWait(() -> assertEquals(1,
                 playedSounds.stream().filter(SoundEffect.GAME_OVER::equals).count()));
@@ -424,6 +417,20 @@ class GameControllerCompletionTest {
                 "הכפתור צריך להיות פעיל " + name);
 
         button.doClick(0);
+    }
+    
+    /** Waits for the results screen after the final animation. */
+    private void waitForResults() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        java.util.concurrent.atomic.AtomicBoolean resultsShown = new java.util.concurrent.atomic.AtomicBoolean(false);
+        while (System.nanoTime() < deadline) {
+            SwingUtilities.invokeAndWait(() -> resultsShown.set(frame.getContentPane() instanceof ResultsView));
+            if (resultsShown.get()) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        fail("The results screen should appear after the final animation");
     }
 
     /** Finds exactly one component by its stable name, not its visible text. */

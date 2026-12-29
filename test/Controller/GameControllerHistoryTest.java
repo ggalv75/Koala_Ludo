@@ -12,18 +12,14 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.lang.reflect.Field;
-
 import javax.swing.AbstractButton;
-import javax.swing.JDialog;
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +37,7 @@ import Model.PlayerColor;
 import View.GameSounds;
 import View.HistoryView;
 import View.MainMenuView;
+import View.ResultsView;
 
 /** FR-50, FR-52: a finished game is saved once and then appears on the history screen. */
 class GameControllerHistoryTest {
@@ -51,8 +48,6 @@ class GameControllerHistoryTest {
     private JFrame frame;
     private GameController controller;
     private GameHistoryRepository history;
-    private Timer responder;
-    private CountDownLatch dialogClosed;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -71,7 +66,6 @@ class GameControllerHistoryTest {
     @AfterEach
     void tearDown() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            if (responder != null) responder.stop();
             for (Window owned : frame.getOwnedWindows()) owned.dispose();
             frame.dispose();
         });
@@ -83,10 +77,10 @@ class GameControllerHistoryTest {
             startTwoPlayerGame();
             GameEngine engine = readEngine();
             int pieceId = ControllerTestFixtures.prepareWinningMove(engine);
-            closeNextDialog();
             assertTrue(engine.movePiece(pieceId));
         });
-        assertTrue(dialogClosed.await(10, TimeUnit.SECONDS), "the winner message should appear");
+
+        waitForResults();
 
         assertEquals(2, Files.readAllLines(history.file()).size(), "header and one game row");
 
@@ -95,10 +89,12 @@ class GameControllerHistoryTest {
             assertInstanceOf(MainMenuView.class, frame.getContentPane());
             click("menu-history");
             assertInstanceOf(HistoryView.class, frame.getContentPane());
+
             JTable table = find(frame.getContentPane(), JTable.class).get(0);
             assertEquals(1, table.getRowCount());
             assertEquals("Gal", table.getValueAt(0, 3));
             assertEquals("Dor", table.getValueAt(0, 4));
+
             click("history-back");
             assertInstanceOf(MainMenuView.class, frame.getContentPane());
         });
@@ -112,14 +108,15 @@ class GameControllerHistoryTest {
             GameEngine engine = readEngine();
             ControllerTestFixtures.buyDiceLock(engine);
             int pieceId = ControllerTestFixtures.prepareWinningMove(engine);
-            closeNextDialog();
             assertTrue(engine.movePiece(pieceId));
         });
-        assertTrue(dialogClosed.await(10, TimeUnit.SECONDS), "the winner message should appear");
+
+        waitForResults();
 
         SwingUtilities.invokeAndWait(() -> {
             click("results-main-menu");
             click("menu-history");
+
             JTable table = find(frame.getContentPane(), JTable.class).get(0);
             assertEquals(1, table.getRowCount());
             assertEquals("אקסטרים", table.getValueAt(0, 1));
@@ -130,6 +127,7 @@ class GameControllerHistoryTest {
             assertEquals(Difficulty.HARD, state.difficulty());
             assertEquals(CardWindow.CLOSED, state.cardWindow());
             assertTrue(state.board().jumps().isEmpty());
+
             readEngine().rollDice();
             assertTrue(state.latestRoll().hasMultiplier());
             assertFalse(state.diceLocked());
@@ -162,21 +160,23 @@ class GameControllerHistoryTest {
         }
     }
 
-    /** Presses OK on the next message box (the winner announcement). */
-    private void closeNextDialog() {
-        dialogClosed = new CountDownLatch(1);
-        responder = new Timer(50, event -> {
-            for (Window window : frame.getOwnedWindows()) {
-                if (window instanceof JDialog dialog && dialog.isShowing()) {
-                    responder.stop();
-                    find(dialog, JOptionPane.class).forEach(pane -> pane.setValue(JOptionPane.OK_OPTION));
-                    dialog.dispose();
-                    dialogClosed.countDown();
-                    return;
-                }
+    /** Waits for the results screen after the final movement animation. */
+    private void waitForResults() throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        AtomicBoolean resultsShown = new AtomicBoolean(false);
+
+        while (System.nanoTime() < deadline) {
+            SwingUtilities.invokeAndWait(() ->
+                    resultsShown.set(frame.getContentPane() instanceof ResultsView));
+
+            if (resultsShown.get()) {
+                return;
             }
-        });
-        responder.start();
+
+            Thread.sleep(50);
+        }
+
+        fail("The results screen should appear after the final animation");
     }
 
     private void click(String name) {
