@@ -41,6 +41,8 @@ class GameControllerDatabaseIntegrationTest {
     private String dialogProblem;
     private int setupDialogs;
     private int loginDialogs;
+    private int wrongLogins;
+    private int messages;
 
     @BeforeAll static void loadSeed() throws Exception { seed = QuestionRepository.fromResources(); }
 
@@ -114,6 +116,33 @@ class GameControllerDatabaseIntegrationTest {
         assertFalse(data.authentication().isAuthenticated());
     }
 
+    @Test void blockedLoginStaysBlockedUntilTheGameIsRestarted() throws Exception {
+        data.administrators().initializeFirstAdministrator("dor-admin", PASSWORD.toCharArray());
+        SwingUtilities.invokeAndWait(() -> {
+            loginWithWrongPassword(2);
+            click("menu-questions"); // two wrong passwords, then cancel
+            assertNull(dialogProblem);
+            assertEquals(2, wrongLogins);
+            assertEquals(0, messages);
+
+            loginWithWrongPassword(3);
+            click("menu-questions"); // one more wrong password blocks the login
+            assertNull(dialogProblem);
+            assertEquals(3, wrongLogins);
+            assertEquals(1, messages);
+
+            click("menu-questions"); // only the message; the login window does not open
+            assertNull(dialogProblem);
+            assertEquals(3, wrongLogins);
+            assertEquals(2, messages);
+            assertInstanceOf(MainMenuView.class, frame.getContentPane());
+            assertFalse(data.authentication().authenticate("dor-admin", PASSWORD.toCharArray()));
+        });
+        data.close();
+        data = ApplicationData.open(directory.resolve("application"), seed); // the next run
+        assertTrue(data.authentication().authenticate("dor-admin", PASSWORD.toCharArray()));
+    }
+
     @ParameterizedTest
     @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
     void newGameReceivesEditedDatabaseQuestions(Difficulty difficulty) throws Exception {
@@ -184,6 +213,37 @@ class GameControllerDatabaseIntegrationTest {
                         responder.stop();
                     } else {
                         throw new AssertionError("Unexpected dialog: " + dialog.getTitle());
+                    }
+                    return;
+                }
+            } catch (Throwable problem) {
+                dialogProblem = problem.toString();
+                responder.stop();
+                for (Window window : frame.getOwnedWindows()) window.dispose();
+            }
+        });
+        responder.start();
+    }
+
+    /** Types wrong passwords until the given total, then cancels; closes any message that appears. */
+    private void loginWithWrongPassword(int total) {
+        if (responder != null) responder.stop();
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+        responder = new Timer(50, event -> {
+            try {
+                if (System.nanoTime() > deadline) throw new AssertionError("Dialog response timed out");
+                for (Window window : frame.getOwnedWindows()) {
+                    if (!window.isShowing()) continue;
+                    if (window instanceof MessageDialog message) {
+                        messages++;
+                        named(message, AbstractButton.class, "message-ok").doClick(0);
+                    } else if (window instanceof AdminLoginDialog login && wrongLogins < total) {
+                        wrongLogins++;
+                        named(login, JTextField.class, "admin-username").setText("dor-admin");
+                        named(login, JPasswordField.class, "admin-password").setText("wrong-password");
+                        named(login, AbstractButton.class, "admin-login").doClick(0);
+                    } else if (window instanceof AdminLoginDialog login) {
+                        named(login, AbstractButton.class, "admin-cancel").doClick(0);
                     }
                     return;
                 }

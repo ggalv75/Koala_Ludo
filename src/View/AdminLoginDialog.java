@@ -1,6 +1,7 @@
 package View;
 
 import Model.AdminAuthenticator;
+import Model.AuthenticationService;
 
 import javax.swing.*;
 import java.awt.*;
@@ -15,21 +16,19 @@ import java.util.Objects;
  *   <li>the password is typed in a {@link JPasswordField}, so it is never shown and is read as a
  *       {@code char[]} that is cleared right after the check (a {@code String} would stay in memory);</li>
  *   <li>the message after a failed login does not say whether the user name or the password was wrong;</li>
- *   <li>after {@link #MAX_ATTEMPTS} failed logins the window closes and access is denied.</li>
+ *   <li>when no attempts are left the window closes, and it does not open again until the
+ *       application is restarted.</li>
  * </ul>
- * The check itself is done by an {@link AdminAuthenticator}; this class never sees stored credentials.
+ * The check itself and the count of failed logins belong to the {@link AdminAuthenticator}; this
+ * class never sees stored credentials, and reopening the window does not give new attempts.
  */
 public final class AdminLoginDialog extends JDialog {
     private static final long serialVersionUID = 1L;
-
-    /** Failed logins allowed each time the window is opened. */
-    public static final int MAX_ATTEMPTS = 3;
 
     private final transient AdminAuthenticator authenticator;
     private final JTextField username = Theme.textField();
     private final JPasswordField password = new JPasswordField();
     private final JLabel error = Theme.label(" ", 13, false);
-    private int failedAttempts;
     private boolean authenticated;
 
     /** Build the modal login window over the given parent. */
@@ -38,6 +37,10 @@ public final class AdminLoginDialog extends JDialog {
         this.authenticator = Objects.requireNonNull(authenticator, "authenticator");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setContentPane(buildContent());
+        // Failures from an earlier opening still count, so the user sees what is left.
+        if (authenticator.remainingAttempts() < AuthenticationService.MAX_FAILED_ATTEMPTS) {
+            showError(attemptsLeftText());
+        }
         applyComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
         pack();
         setResizable(false);
@@ -50,12 +53,16 @@ public final class AdminLoginDialog extends JDialog {
         AUTHENTICATED,
         /** The user pressed cancel or closed the window. */
         CANCELLED,
-        /** Too many failed attempts; access is denied. */
+        /** Too many failed attempts; access is denied until the application is restarted. */
         LOCKED
     }
 
-    /** Show the login window, wait until it closes and report how it was closed. */
+    /**
+     * Show the login window, wait until it closes and report how it was closed.
+     * When the login is already blocked the window is not shown at all.
+     */
     public static Outcome show(Component parent, AdminAuthenticator authenticator) {
+        if (authenticator.remainingAttempts() == 0) return Outcome.LOCKED;
         Window owner = parent instanceof Window window ? window
                 : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         AdminLoginDialog dialog = new AdminLoginDialog(owner, authenticator);
@@ -66,11 +73,8 @@ public final class AdminLoginDialog extends JDialog {
     /** The result so far: authenticated, locked after too many failures, or otherwise cancelled. */
     public Outcome outcome() {
         if (authenticated) return Outcome.AUTHENTICATED;
-        return failedAttempts >= MAX_ATTEMPTS ? Outcome.LOCKED : Outcome.CANCELLED;
+        return authenticator.remainingAttempts() == 0 ? Outcome.LOCKED : Outcome.CANCELLED;
     }
-
-    /** Failed logins so far (for tests). */
-    int failedAttempts() { return failedAttempts; }
 
     /** Current error text (for tests). */
     String errorText() { return error.getText().trim(); }
@@ -105,17 +109,21 @@ public final class AdminLoginDialog extends JDialog {
                 dispose();
                 return;
             }
-            failedAttempts++;
             password.setText("");
-            int left = MAX_ATTEMPTS - failedAttempts;
-            if (left <= 0) {
+            if (outcome() == Outcome.LOCKED) {
                 dispose(); // the Controller reports the blocked access (Outcome.LOCKED)
                 return;
             }
-            showError("שם המשתמש או הסיסמה שגויים. נותרו " + left + " ניסיונות.");
+            showError("שם המשתמש או הסיסמה שגויים. " + attemptsLeftText());
         } finally {
             Arrays.fill(secret, '\0'); // do not keep the password in memory
         }
+    }
+
+    /** How many failed logins are still allowed. */
+    private String attemptsLeftText() {
+        int left = authenticator.remainingAttempts();
+        return left == 1 ? "נותר ניסיון אחד." : "נותרו " + left + " ניסיונות.";
     }
 
     /** Show the message in red under the fields. */
