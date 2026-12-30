@@ -114,6 +114,7 @@ public final class GameController {
 
 	/**
 	 * FR-54, NFR-03: the question management wizard opens only after an administrator logs in.
+	 * After too many failed logins it stays blocked until the application is restarted.
 	 */
 	private void openQuestionManagement() {
 		try {
@@ -129,8 +130,8 @@ public final class GameController {
 			}
 			AdminLoginDialog.Outcome outcome = AdminLoginDialog.show(window.component(), authenticator);
 			if (outcome == AdminLoginDialog.Outcome.LOCKED) {
-				Dialogs.error(window.component(), "בוצעו " + AdminLoginDialog.MAX_ATTEMPTS
-						+ " ניסיונות כניסה שגויים. הגישה לניהול השאלות נחסמה.");
+				Dialogs.error(window.component(), "בוצעו " + AuthenticationService.MAX_FAILED_ATTEMPTS
+						+ " ניסיונות כניסה שגויים.\nהגישה לניהול השאלות נחסמה עד להפעלה מחדש של המשחק.");
 			} else if (outcome == AdminLoginDialog.Outcome.AUTHENTICATED) {
 				showQuestionManagement();
 			}

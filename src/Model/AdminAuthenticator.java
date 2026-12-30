@@ -5,7 +5,6 @@ package Model;
  * (SRS FR-54, NFR-03). The login screen depends only on this interface; the class that stores
  * the credentials securely (hashed, NFR-04) implements it.
  */
-@FunctionalInterface
 public interface AdminAuthenticator {
 
     /**
@@ -14,8 +13,14 @@ public interface AdminAuthenticator {
      */
     boolean authenticate(String username, char[] password);
 
+    /** Failed logins still allowed before the login is blocked; 0 means it is blocked now. */
+    int remainingAttempts();
+
     /** Refuses every login. Used until a real credential store is configured. */
     static AdminAuthenticator denyAll() {
-        return (username, password) -> false;
+        return new AdminAuthenticator() {
+            @Override public boolean authenticate(String username, char[] password) { return false; }
+            @Override public int remainingAttempts() { return 0; }
+        };
     }
 }

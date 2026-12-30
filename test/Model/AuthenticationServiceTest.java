@@ -194,6 +194,72 @@ class AuthenticationServiceTest {
         assertArrayEquals(original, candidate);
     }
 
+    /** Fails the login the given number of times with a wrong password. */
+    private void failLogin(int times) {
+        for (int i = 0; i < times; i++) {
+            assertFalse(service.authenticate(ADMIN, "wrong".toCharArray()));
+        }
+    }
+
+    @Test
+    void lastAllowedAttemptStillAcceptsTheCorrectPassword() {
+        failLogin(AuthenticationService.MAX_FAILED_ATTEMPTS - 1);
+
+        assertEquals(1, service.remainingAttempts());
+        assertTrue(service.authenticate(ADMIN, password()));
+    }
+
+    @Test
+    void threeFailuresBlockEvenTheCorrectPassword() {
+        failLogin(AuthenticationService.MAX_FAILED_ATTEMPTS);
+
+        assertEquals(0, service.remainingAttempts());
+        assertFalse(service.authenticate(ADMIN, password()));
+        assertFalse(service.isAuthenticated());
+        assertEquals(0, service.remainingAttempts(), "never below zero");
+    }
+
+    @Test
+    void logoutDoesNotLiftTheBlock() {
+        failLogin(AuthenticationService.MAX_FAILED_ATTEMPTS);
+
+        service.logout(); // the Controller does this on every visit to the main menu
+
+        assertEquals(0, service.remainingAttempts());
+        assertFalse(service.authenticate(ADMIN, password()));
+    }
+
+    @Test
+    void unknownUsernameCountsAsFailedAttempt() {
+        assertFalse(service.authenticate("ordinary-player", password()));
+
+        assertEquals(2, service.remainingAttempts());
+    }
+
+    @Test
+    void successfulLoginResetsFailedAttempts() {
+        failLogin(2);
+
+        assertTrue(service.authenticate(ADMIN, password()));
+
+        assertEquals(AuthenticationService.MAX_FAILED_ATTEMPTS, service.remainingAttempts());
+    }
+
+    @Test
+    void missingDetailsAndStorageFailureAreNotFailedAttempts() {
+        AuthenticationService unavailable = new AuthenticationService(username -> {
+            throw new IllegalStateException("Storage unavailable");
+        });
+
+        assertFalse(unavailable.authenticate(" ", password()));
+        assertFalse(unavailable.authenticate(ADMIN, new char[0]));
+        assertThrows(
+                IllegalStateException.class,
+                () -> unavailable.authenticate(ADMIN, password()));
+
+        assertEquals(AuthenticationService.MAX_FAILED_ATTEMPTS, unavailable.remainingAttempts());
+    }
+
     @Test
     void rejectsMissingCredentialStore() {
         assertThrows(
