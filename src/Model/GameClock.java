@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -49,9 +50,12 @@ public final class GameClock {
         return LocalDateTime.ofInstant(end, clock.getZone());
     }
 
-    /** Formats seconds as HH:MM:SS (FR-48). */
+    /**
+     * Formats seconds as HH:MM:SS (FR-48). Always uses the digits 0-9: with an Arabic regional
+     * format the default would write other digits, which the history file does not accept.
+     */
     public static String format(long seconds) {
         long safe = Math.max(0, seconds);
-        return String.format("%02d:%02d:%02d", safe / 3600, (safe / 60) % 60, safe % 60);
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", safe / 3600, (safe / 60) % 60, safe % 60);
     }
 }

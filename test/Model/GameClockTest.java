@@ -3,6 +3,7 @@ package Model;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Duration;
+import java.util.Locale;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +17,18 @@ class GameClockTest {
         assertEquals("00:00:59", GameClock.format(59));
         assertEquals("00:01:00", GameClock.format(60));
         assertEquals("01:01:01", GameClock.format(3661));
+    }
+
+    @Test
+    @DisplayName("FR-48, FR-50: the format does not depend on the computer's regional settings")
+    void formatIgnoresTheRegionalSettings() {
+        Locale original = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("ar-EG")); // Arabic digits
+            assertEquals("01:01:01", GameClock.format(3661));
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, original);
+        }
     }
 
     @Test
